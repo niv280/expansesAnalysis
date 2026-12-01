@@ -8,4 +8,5 @@ if ( process.argv.length > 2) {
 
 let config = JSON.parse(await readFile(config_file, "utf8"));
 
-scrapeMaster(config)
+const outputDir = process.argv.length > 3 ? process.argv[3] : './data';
+await scrapeMaster(config, outputDir)

@@ -1,0 +1,32 @@
+"""Financial dashboard package.
+
+Public entry point: :func:`create_app` builds the configured Dash app.
+"""
+from __future__ import annotations
+
+import dash_bootstrap_components as dbc
+from dash import Dash
+
+from .callbacks import register_callbacks
+from .layout import build_layout
+from .state import AppState
+
+__all__ = ["create_app"]
+
+
+def create_app() -> Dash:
+    """Build the Dash app: load data, render layout, wire callbacks."""
+    dbc_css = "https://cdn.jsdelivr.net/gh/AnnMarieW/dash-bootstrap-templates/dbc.min.css"
+    app = Dash(
+        __name__,
+        external_stylesheets=[dbc.themes.SLATE, dbc.icons.FONT_AWESOME, dbc_css],
+        external_scripts=[
+            "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js",
+            "https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0",  # on-slice labels
+        ],
+        title="Financial Dashboard",
+    )
+    state = AppState()
+    app.layout = build_layout(state.portfolio)
+    register_callbacks(app, state)
+    return app

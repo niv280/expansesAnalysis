@@ -1,4 +1,3 @@
-.config.json
 node_modules/
 __pycache__/
 *.pyc
@@ -7,4 +6,22 @@ venv/
 .vscode/
 .idea/
 *.log
+.config.*json
 data/
+data*/
+*test*
+
+# Credentials, editor swap copies and any transaction CSV — never commit.
+# (The initial commit leaked .config.tmp.json / .config.json.swo / .config.full
+#  and data.bu; the old ".config.*json" pattern did not cover those names.)
+.config.*
+!.config.example.json
+*.swp
+*.swo
+*.swn
+*.csv
+node_modules.old/
+
+# Local-only material that hard-codes account usernames / numbers (public repo).
+legacy/
+tools/*.md

@@ -1,0 +1,11 @@
+{
+  "savedAt": "2026-07-28",
+  "israeli_bank_scrapers_version": "6.9.0",
+  "package_json_spec": "^6.1.2",
+  "puppeteer": "24.43.1",
+  "overrides": "none",
+  "postinstall": "node scripts/apply-cal-login-fix.cjs",
+  "cal_fix_marker_present": true,
+  "accounts_working": "beinleumi, max, visaCal, leumi (all)",
+  "note": "Cal login typing-race fix applied via scripts/apply-cal-login-fix.cjs (postinstall). 6.9.0 shares the same visa-cal.js anchor as 5.4.0 so the patch attaches. Leumi WORKS on 6.9.0 (earlier #1106 no longer blocking)."
+}

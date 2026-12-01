@@ -1,0 +1,93 @@
+"""Central configuration: paths, constants, and tunable behaviour flags.
+
+Everything that used to be a magic string or a hardcoded relative path
+(``./data``, ``./.config.json``, ``node ./src/index.js`` ...) lives here and is
+resolved from the project root, so the app runs correctly from any working
+directory.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+# --- Paths -----------------------------------------------------------------
+# config.py lives in <root>/dashboard/, so the project root is two levels up.
+PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
+
+DATA_DIR: Path = PROJECT_ROOT / "data"
+CATEGORIES_FILE: Path = DATA_DIR / "categories.json"
+IGNORE_FILE: Path = DATA_DIR / "ignore_data.json"
+TX_COMMENTS_FILE: Path = DATA_DIR / "transaction_comments.json"
+TX_CATEGORIES_FILE: Path = DATA_DIR / "transaction_categories.json"
+ADDED_DATA_FILE: Path = DATA_DIR / "added_data.csv"
+
+# Investment tracking: uploaded broker exports are normalised into these.
+INVEST_DIR: Path = DATA_DIR / "investments"
+INVEST_RAW_DIR: Path = INVEST_DIR / "raw"            # original uploads, kept for audit
+INVEST_JOURNAL_FILE: Path = INVEST_DIR / "journal.csv"   # accumulated, de-duplicated
+INVEST_SNAPSHOT_DIR: Path = INVEST_DIR / "snapshots"     # one holdings CSV per as-of date
+QUOTE_CACHE_FILE: Path = INVEST_DIR / "quotes.json"
+
+CONFIG_FILE: Path = PROJECT_ROOT / ".config.json"
+TMP_CONFIG_FILE: Path = PROJECT_ROOT / ".config.tmp.json"
+DATA_BACKUP_DIR: Path = PROJECT_ROOT / "data.bu"
+
+# Node scraper entry point (kept under src/ so node_modules resolves normally).
+SCRAPER_ENTRY: Path = PROJECT_ROOT / "src" / "index.js"
+
+TRANSACTION_GLOB = "transactions_*.csv"
+
+# --- Currency / locale -----------------------------------------------------
+CURRENCY_SYMBOL = "₪"
+LOCAL_CURRENCY_PATTERN = "ILS|₪"  # anything NOT matching this is "foreign"
+
+# --- Double-counting removal ----------------------------------------------
+# Bank statements contain a summary line for each credit-card settlement, and
+# we already import the itemised credit-card transactions separately. These
+# patterns strip the duplicates + internal transfers from bank accounts so the
+# combined ("Summary") view is not double-counted.
+CREDIT_CARD_SETTLEMENT_SUFFIX = " - כרטיסי אשראי לי"
+INTERNAL_TRANSFER_PATTERN = "העברה מהחשבון|עפ.י הרשאה כאל"
+
+# A card/account name is treated as a *bank* account (as opposed to a credit
+# card) when it contains none of these provider keywords.
+CREDIT_CARD_PROVIDERS = ("max", "visa", "mastercard", "amex", "cal")
+
+# --- Behaviour flags (documented; safe defaults preserve historical numbers)
+# When True, ANY foreign-currency transaction is labelled "Vacation" while
+# categorising (original behaviour). Set False to let manual categories win and
+# only fall back to "Vacation" for otherwise-uncategorised foreign spend.
+FOREIGN_AS_VACATION: bool = True
+FOREIGN_CATEGORY = "Vacation"
+
+# When True, uncategorised descriptions are matched against known rules using a
+# normalised key (strips installment suffixes / digits / quotes). Off by default
+# so it never silently changes trusted totals; flip on to auto-categorise more.
+SMART_MATCH: bool = False
+
+# --- Server ----------------------------------------------------------------
+SERVER_HOST = os.environ.get("DASH_HOST", "127.0.0.1")
+SERVER_PORT = int(os.environ.get("DASH_PORT", "8050"))
+DEBUG = os.environ.get("DASH_DEBUG", "0") == "1"
+
+# Net-value tracker: the hand-maintained Excel in OneDrive (Windows path seen from
+# WSL). Re-read on every open of the "Net Value" tab. Override with NETWORTH_FILE=...
+NETWORTH_FILE = Path(os.environ.get(
+    "NETWORTH_FILE", "/mnt/c/Users/nive/OneDrive/niv/Finance/Finance_summary.xlsx"))
+# The sheet's Schwab stock buckets are re-valued at a LIVE NVDA price and USD/ILS
+# rate (Yahoo, via quotes.py) instead of the two hand-typed cells at its top.
+# The sheet tracks NVDA in pre-2024-split units (its price cell is ~10x the live
+# post-split price); "auto" detects that factor from the ratio, or force a number.
+NETWORTH_NVDA_UNIT_FACTOR = os.environ.get("NETWORTH_NVDA_UNIT_FACTOR", "auto")
+NETWORTH_QUOTE_TTL_MIN = int(os.environ.get("NETWORTH_QUOTE_TTL_MIN", "10"))  # re-use live quotes this long
+# Snapshots before this date are dropped: the sheet's early rows (Nov-2021..Oct-2022,
+# before the Schwab stock was counted properly) are known to be inaccurate.
+NETWORTH_START_DATE = os.environ.get("NETWORTH_START_DATE", "2022-11-01")      # "" = keep everything
+# How far back the "net value re-priced along NVDA" chart looks (a Yahoo range: 1y/2y/5y/10y/max).
+NETWORTH_NVDA_HISTORY_RANGE = os.environ.get("NETWORTH_NVDA_HISTORY_RANGE", "5y")
+
+# The sheet's brokerage column is hand-typed. When the Investments tab has data
+# of its own (a broker export), it is the better source: set this to "0" to go
+# back to trusting the spreadsheet cell.
+NETWORTH_INVEST_FROM_TAB = os.environ.get("NETWORTH_INVEST_FROM_TAB", "1") != "0"
+NETWORTH_INVEST_COLUMN = os.environ.get("NETWORTH_INVEST_COLUMN", "invest account")
