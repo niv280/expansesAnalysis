@@ -1,20 +1,29 @@
 {
+    "_comment": [
+        "Copy this file to .config.json and fill in your own details.",
+        ".config.json is git-ignored and must NEVER be committed: it holds bank passwords in plain text.",
+        "companyId must be one of the israeli-bank-scrapers ids: amex, behatsdaa, beinleumi, beyahadBishvilha, discount, hapoalim, isracard, leumi, massad, max, mercantile, mizrahi, oneZero, otsarHahayal, pagi, union, visaCal, yahav.",
+        "Most providers take username + password. Some use other fields (e.g. isracard/amex: id, card6Digits, password; hapoalim: userCode, password; discount: id, password, num) - see the israeli-bank-scrapers README.",
+        "startDate (YYYY-MM-DD) under options is the first-fetch start for a brand-new account; a per-account startDate overrides it. The dashboard's Fetch button then continues from the day after the last transaction already on disk.",
+        "executablePath is the Chrome/Chromium binary Puppeteer launches, e.g. ~/.cache/puppeteer/chrome/linux-<version>/chrome-linux64/chrome."
+    ],
     "options": {
-        "startDate": "2023-12-28",
+        "startDate": "2024-01-01",
         "combineInstallments": true,
         "showBrowser": true,
-        "executablePath": "<path to chrom>",
+        "executablePath": "<path to chrome binary>",
         "verbose": true,
-        "defaultTimeout": 900
+        "defaultTimeout": 60000
     },
     "credentials": [
         {
-            "companyId": "<bank/credit_card company>",
+            "companyId": "<e.g. leumi>",
             "username": "<username>",
-            "password": "<password>"
+            "password": "<password>",
+            "startDate": "2024-01-01"
         },
         {
-            "companyId": "<bank/credit_card company 2>",
+            "companyId": "<e.g. visaCal>",
             "username": "<username>",
             "password": "<password>"
         }

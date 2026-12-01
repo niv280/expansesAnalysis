@@ -66,7 +66,15 @@ Copy the example config and fill in your credentials:
 cp .config.example.json .config.json
 ```
 `.config.json` holds bank/credit-card credentials and is **git-ignored**. Set
-`options.executablePath` to your Chrome binary if scraping can't find it.
+`options.executablePath` to your Chrome binary if scraping can't find it. Each
+`companyId` must be an `israeli-bank-scrapers` id (`leumi`, `beinleumi`, `visaCal`,
+`max`, `hapoalim`, `isracard`, …) — the full list and the per-provider credential
+fields are in the `_comment` block of `.config.example.json`.
+
+The **Net Value** tab reads a hand-kept net-worth workbook; point `NETWORTH_FILE`
+at your own copy (the default is a machine-specific OneDrive path). The other
+`NETWORTH_*` knobs (start date, quote cache TTL, NVDA history range, split unit
+factor) are documented in `dashboard/config.py`.
 
 > ⚠️ Credentials are stored in plaintext on your machine. Keep the file private
 > and never commit it. See "Security" below.
@@ -224,7 +232,10 @@ See `tools/validate_and_backfill.md` and `tools/FULL_SCRAPE_COMPARISON_GUIDE.md`
 ## Security
 
 - `.config.json` (credentials) and `data/` — including everything you upload to
-  the Investments tab — are git-ignored.
+  the Investments tab — are git-ignored. So are every other `.config.*` file,
+  editor swap files (`*.swp`/`*.swo`), any `*.csv`, and the local-only `legacy/`
+  and `tools/*.md` notes. Only the placeholder `.config.example.json` is tracked;
+  this repository is public, so never commit a real config or exported data.
 - Passwords are stored **in plaintext** — this is a local, single-user tool.
   Consider filesystem encryption or an OS keychain if you need stronger
   protection.
