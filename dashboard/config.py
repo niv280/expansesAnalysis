@@ -29,7 +29,9 @@ INVEST_SNAPSHOT_DIR: Path = INVEST_DIR / "snapshots"     # one holdings CSV per 
 QUOTE_CACHE_FILE: Path = INVEST_DIR / "quotes.json"
 
 CONFIG_FILE: Path = PROJECT_ROOT / ".config.json"
-TMP_CONFIG_FILE: Path = PROJECT_ROOT / ".config.tmp.json"
+# The per-fetch copy of the config (credentials + planned start dates) is written
+# by scraper.run_fetch to a private temp file and deleted afterwards; it is never
+# placed in the project tree.
 DATA_BACKUP_DIR: Path = PROJECT_ROOT / "data.bu"
 
 # Node scraper entry point (kept under src/ so node_modules resolves normally).

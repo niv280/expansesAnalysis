@@ -43,8 +43,7 @@ transactions/
 ├── src/                   # Node.js scraper (israeli-bank-scrapers + puppeteer)
 │   ├── index.js
 │   └── scrape/scrapeWrapper.js
-├── tools/                 # data validation / comparison / backfill scripts
-└── legacy/                # the previous single-file implementation (for reference)
+└── tools/                 # data validation / comparison / backfill scripts
 ```
 
 ## Getting started
@@ -227,7 +226,6 @@ python3 tools/validate_data.py     # find date gaps / missing history
 python3 tools/compare_data.py      # compare existing data vs a fresh scrape
 python3 tools/merge_missing.py     # backfill missing transactions
 ```
-See `tools/validate_and_backfill.md` and `tools/FULL_SCRAPE_COMPARISON_GUIDE.md`.
 
 ## Security
 
@@ -239,4 +237,8 @@ See `tools/validate_and_backfill.md` and `tools/FULL_SCRAPE_COMPARISON_GUIDE.md`
 - Passwords are stored **in plaintext** — this is a local, single-user tool.
   Consider filesystem encryption or an OS keychain if you need stronger
   protection.
+- Each **Fetch** hands the Node scraper a one-off copy of the config (the
+  credentials plus the planned per-account start dates). That copy is written
+  to a private temp file (mode 0600, system temp dir), never into the project
+  tree, and is deleted as soon as the scrape finishes.
 - Run with `DASH_DEBUG=1` only while developing (never expose the debug server).
