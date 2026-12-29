@@ -9,7 +9,7 @@ import pandas as pd
 from dash import Input, Output, State, callback_context, html, no_update
 
 from . import charts, config, invest_charts, investments, loader, networth, networth_charts, quotes
-from .categorize import canonical, tx_key
+from .categorize import canonical, categorize, tx_key
 from .filters import add_internal_transfers_to_ignore, apply_filters, ignored_transactions_rows
 from .layout import (data_status_strip, fetch_summary_content, flows_total_strip, investment_kpi_cards,
                      networth_kpi_cards, kpi_cards, panel_style)
@@ -136,6 +136,27 @@ def _click_label(clickData, state, year, month, categorized, ignore, is_income_p
     return _details_return(label, sel, emoji, state.store, is_income_pie)
 
 
+def _resolves_to(state, row: dict, wanted: str, is_income: bool) -> bool:
+    """Does this table row now end up in ``wanted`` once every category rule has run?
+
+    ``wanted`` blank / "Uncategorized" means "no known category". Used after a
+    description-level edit to notice rules that outrank the description map.
+    """
+    frame = state.portfolio.summary.income if is_income else state.portfolio.summary.expenses
+    if frame.empty:
+        return True
+    match = frame[(frame["description"] == row["description"])
+                  & (frame["datetime"].dt.strftime("%Y-%m-%d") == row["date"])
+                  & ((frame["chargedAmount"] - float(row["chargedAmount"])).abs() < 0.005)]
+    if match.empty:
+        return True
+    resolved = canonical(categorize(match, state.store, is_income=is_income)["category"].iloc[0])
+    if not wanted or wanted == "Uncategorized":
+        known = set(state.store.existing_categories(is_income)) | {canonical(config.FOREIGN_CATEGORY)}
+        return resolved not in known
+    return resolved == canonical(wanted)
+
+
 def _per_account_totals(state, year, month, categorized, ignore) -> pd.DataFrame:
     rows = []
     for name, account in state.portfolio.accounts.items():
@@ -159,6 +180,7 @@ def register_callbacks(app, state: AppState) -> None:
             const light = "https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/flatly/bootstrap.min.css";
             const stylesheet = document.querySelector('link[rel=stylesheet][href^="https://cdn.jsdelivr"]');
             stylesheet.href = themeToggle ? dark : light;
+            document.documentElement.setAttribute('data-ui-mode', themeToggle ? 'dark' : 'light');
         }
         """,
         Output("blank_output", "children"),
@@ -640,6 +662,7 @@ def register_callbacks(app, state: AppState) -> None:
 
         new_cat = (cur.get("category") or "").strip()
         new_com = cur.get("comment") or ""
+        pinned = 0
         for t in targets:
             row = data[t]
             if cat_changed:
@@ -647,10 +670,20 @@ def register_callbacks(app, state: AppState) -> None:
                     state.store.set_tx_category(
                         tx_key(row["date"], row["chargedAmount"], row["description"]),
                         cur.get("category"), is_income)
-                elif not new_cat or new_cat == "Uncategorized":
-                    state.store.clear_category(row["description"], is_income)  # revert to Uncategorized
                 else:
-                    state.store.set_category(row["description"], new_cat, is_income)
+                    key = tx_key(row["date"], row["chargedAmount"], row["description"])
+                    # An older "only this transaction" choice would keep winning over the
+                    # description's category, so the edit would silently not apply.
+                    state.store.clear_tx_category(key)
+                    if not new_cat or new_cat == "Uncategorized":
+                        state.store.clear_category(row["description"], is_income)  # revert to Uncategorized
+                    else:
+                        state.store.set_category(row["description"], new_cat, is_income)
+                    # Some rules outrank the description (e.g. foreign purchases -> Vacation).
+                    # If the row still resolves to something else, pin this transaction.
+                    if not _resolves_to(state, row, new_cat, is_income):
+                        state.store.set_tx_category(key, new_cat, is_income)
+                        pinned += 1
             if com_changed:
                 state.store.set_tx_comment(
                     tx_key(row["date"], row["chargedAmount"], row["description"]), new_com)
@@ -659,6 +692,8 @@ def register_callbacks(app, state: AppState) -> None:
         parts = []
         if cat_changed:
             where = "this transaction only" if per_tx else "matching descriptions"
+            if pinned:
+                where += f"; {pinned} pinned individually because another rule applies to them"
             parts.append(f"category → {n} row(s) ({where})")
         if com_changed:
             parts.append(f"comment → {n} row(s)")

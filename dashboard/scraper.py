@@ -178,6 +178,27 @@ def _ensure_cal_login_fix() -> None:
         print(f"Warning: could not check the Cal login fix: {exc}")
 
 
+_NOT_SECRET = ("companyId", "username", "startDate")
+
+
+def _redact(text: str, cfg: dict) -> str:
+    """Blank out credential values in scraper output before it is logged or shown.
+
+    The scraper library sometimes quotes the request it sent in an error message
+    (Amex: the ID number and card digits), followed by the provider's whole HTML
+    error page. Neither belongs in a log file or a pop-up.
+    """
+    secrets = {str(value) for cred in cfg.get("credentials", []) for key, value in cred.items()
+               if key not in _NOT_SECRET and len(str(value)) >= 4}
+    for secret in sorted(secrets, key=len, reverse=True):
+        text = text.replace(secret, "[redacted]")
+    # An HTML page dumped into the output: keep its <title>, drop the rest.
+    def _page(match: re.Match) -> str:
+        title = re.search(r"<title>(.*?)</title>", match.group(0), re.S | re.I)
+        return f"[HTML page: {title.group(1).strip() if title else 'no title'}]"
+    return re.sub(r"<!(?:DOCTYPE|--\[if).*?</html>", _page, text, flags=re.S | re.I)
+
+
 def run_fetch(data_dir: Path = config.DATA_DIR) -> FetchResult:
     """Back up data, plan start dates, run the Node scraper."""
     started = datetime.now()
@@ -202,9 +223,10 @@ def run_fetch(data_dir: Path = config.DATA_DIR) -> FetchResult:
         )
     finally:
         cfg_path.unlink(missing_ok=True)
-    print(proc.stdout, proc.stderr)
+    out, err = _redact(proc.stdout or "", cfg), _redact(proc.stderr or "", cfg)
+    print(out, err)
     print("\n===== END Fetch Data ==========")
-    return FetchResult(proc.stdout or "", proc.stderr or "", proc.returncode, plan, started, datetime.now())
+    return FetchResult(out, err, proc.returncode, plan, started, datetime.now())
 
 
 # --- Turning the scraper's output into a per-account report -------------------
@@ -226,6 +248,8 @@ _ERROR_LABELS = {
     "GENERIC": "Scraper error",
     "GENERAL_ERROR": "Scraper error",
 }
+# Signs that the provider's bot protection answered instead of the provider.
+_BLOCKED_MARKS = ("cloudflare", "you have been blocked", "captcha page", "radware")
 
 
 def _clip(text: str, limit: int = 300) -> str:
@@ -251,7 +275,7 @@ def summarize_fetch(result: FetchResult) -> dict:
                  "error_detail": None, "accounts": []}
         if any(line.strip() == f"Working on - {item['name']}" for line in lines):
             entry["status"] = "ok"
-        for line in lines:
+        for number, line in enumerate(lines):
             if not line.startswith(prefix):
                 continue
             rest = line[len(prefix):]
@@ -283,6 +307,9 @@ def summarize_fetch(result: FetchResult) -> dict:
                 entry["status"] = "failed"
                 entry["error"] = _ERROR_LABELS.get(code, code.replace("_", " ").capitalize()) if known else "Scraper error"
                 detail = _clip(message if known else reason)
+                context = " ".join(lines[number:number + 12]).lower()   # the error plus what follows it
+                if any(mark in context for mark in _BLOCKED_MARKS):
+                    entry["error"] = "Blocked by the provider's bot protection"
                 entry["error_detail"] = None if detail.lower() in ("", "undefined", "null") else detail
         logins.append(entry)
 

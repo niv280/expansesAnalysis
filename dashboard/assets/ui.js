@@ -37,7 +37,11 @@
   // --- panel reveal ---------------------------------------------------------
   const io = 'IntersectionObserver' in window && !reduce
     ? new IntersectionObserver(entries => entries.forEach(e => {
-        if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+        if (e.isIntersecting) {
+          e.target.classList.add('is-in'); io.unobserve(e.target);
+          // Once shown, drop both classes so the panel is an ordinary element again.
+          setTimeout(() => e.target.classList.remove('ui-reveal', 'is-in'), 600);
+        }
       }), { rootMargin: '0px 0px -6% 0px', threshold: 0.05 })
     : null;
   function reveal(panel) {

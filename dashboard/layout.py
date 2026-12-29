@@ -41,7 +41,8 @@ def _stat_card(value, label, color, theme: dict, sub=None, col_props=None) -> db
                                        "marginTop": "3px", "minHeight": "13px"}),
         ], className="kpi-tile", style={
             "backgroundColor": theme["card_bg"], "padding": "15px 17px", "borderRadius": "14px",
-            "border": f"1px solid {theme['grid']}", "borderTop": f"3px solid {color}",
+            "borderLeft": f"1px solid {theme['border']}", "borderRight": f"1px solid {theme['border']}",
+            "borderBottom": f"1px solid {theme['border']}", "borderTop": f"3px solid {color}",
             "boxShadow": theme["shadow"], "height": "100%"}),
         **({"xs": 6, "sm": 4, "lg": True} if col_props is None else col_props))
 
@@ -323,33 +324,33 @@ def _show_category_modal() -> dbc.Modal:
                     {"name": "✎ Comment (click to edit)", "id": "comment", "editable": True},
                 ],
                 style_cell={"textAlign": "left", "padding": "10px", "fontSize": "13px"},
-                style_header={"backgroundColor": "rgb(30, 30, 30)", "fontWeight": "bold", "fontSize": "14px", "textAlign": "center"},
-                style_data={"backgroundColor": "rgb(50, 50, 50)", "color": "#ffffff"},
+                style_header={"backgroundColor": "var(--ui-tbl-head)", "fontWeight": "bold", "fontSize": "14px", "textAlign": "center"},
+                style_data={"backgroundColor": "var(--ui-tbl)", "color": "var(--ui-tbl-ink)"},
                 style_data_conditional=[
-                    {"if": {"row_index": "odd"}, "backgroundColor": "rgb(58, 58, 58)"},
+                    {"if": {"row_index": "odd"}, "backgroundColor": "var(--ui-tbl-alt)"},
                     # editable columns: very subtle tint + a coloured left edge, text stays bright white
-                    {"if": {"column_id": "category"}, "backgroundColor": "rgba(155,89,182,0.10)",
-                     "borderLeft": "3px solid #b07cc6", "color": "#ffffff", "cursor": "pointer"},
-                    {"if": {"column_id": "comment"}, "backgroundColor": "rgba(52,152,219,0.10)",
-                     "borderLeft": "3px solid #5dade2", "color": "#ffffff", "cursor": "text"},
+                    {"if": {"column_id": "category"}, "backgroundColor": "color-mix(in srgb, #9b59b6 12%, var(--ui-tbl))",
+                     "borderLeft": "3px solid #b07cc6", "color": "var(--ui-tbl-ink)", "cursor": "pointer"},
+                    {"if": {"column_id": "comment"}, "backgroundColor": "color-mix(in srgb, #3498db 12%, var(--ui-tbl))",
+                     "borderLeft": "3px solid #5dade2", "color": "var(--ui-tbl-ink)", "cursor": "text"},
                     # hovered/clicked cell goes DARKER (not paler) so white text stays legible
-                    {"if": {"state": "active"}, "backgroundColor": "rgb(36, 36, 40)", "color": "#ffffff", "border": "1px solid #5dade2"},
-                    {"if": {"state": "selected"}, "backgroundColor": "rgb(36, 36, 40)", "color": "#ffffff", "border": "1px solid #5dade2"},
+                    {"if": {"state": "active"}, "backgroundColor": "var(--ui-tbl-active)", "color": "var(--ui-tbl-ink)", "border": "1px solid #5dade2"},
+                    {"if": {"state": "selected"}, "backgroundColor": "var(--ui-tbl-active)", "color": "var(--ui-tbl-ink)", "border": "1px solid #5dade2"},
                 ],
                 css=[
                     # keep the per-cell dropdown menu visible, and force react-select fully
                     # dark in every state so a value never ends up white-on-pale (unreadable)
-                    {"selector": ".Select-menu-outer", "rule": "display: block !important; background: #2b2b2e !important;"},
-                    {"selector": ".Select-menu-outer .Select-option", "rule": "background: #2b2b2e !important; color: #fff !important;"},
-                    {"selector": ".Select-menu-outer .Select-option.is-focused", "rule": "background: #3a3a44 !important;"},
+                    {"selector": ".Select-menu-outer", "rule": "display: block !important; background: var(--ui-tbl-menu) !important;"},
+                    {"selector": ".Select-menu-outer .Select-option", "rule": "background: var(--ui-tbl-menu) !important; color: var(--ui-tbl-ink) !important;"},
+                    {"selector": ".Select-menu-outer .Select-option.is-focused", "rule": "background: var(--ui-tbl-focus) !important;"},
                     {"selector": ".Select-control, .is-focused .Select-control, .is-open .Select-control, .is-focused:not(.is-open) .Select-control",
-                     "rule": "background: rgb(62,55,68) !important; border-color: #b07cc6 !important; box-shadow: none !important;"},
-                    {"selector": ".Select-value-label, .Select-placeholder, .Select-input > input", "rule": "color: #fff !important;"},
+                     "rule": "background: var(--ui-tbl-select) !important; border-color: #b07cc6 !important; box-shadow: none !important;"},
+                    {"selector": ".Select-value-label, .Select-placeholder, .Select-input > input", "rule": "color: var(--ui-tbl-ink) !important;"},
                     # hovered/clicked/focused/selected cell darkens (never pales) so white text stays legible
-                    {"selector": ".dash-spreadsheet td.dash-cell:hover", "rule": "background-color: rgb(36,36,40) !important; color: #fff !important;"},
+                    {"selector": ".dash-spreadsheet td.dash-cell:hover", "rule": "background-color: var(--ui-tbl-active) !important; color: var(--ui-tbl-ink) !important;"},
                     {"selector": ".dash-spreadsheet td.dash-cell.focused, .dash-spreadsheet td.dash-cell.cell--selected, .dash-spreadsheet td.dash-cell--active",
-                     "rule": "background-color: rgb(36,36,40) !important; color: #fff !important;"},
-                    {"selector": "td.dash-cell input.dash-cell-value", "rule": "color: #fff !important; background: transparent !important;"},
+                     "rule": "background-color: var(--ui-tbl-active) !important; color: var(--ui-tbl-ink) !important;"},
+                    {"selector": "td.dash-cell input.dash-cell-value", "rule": "color: var(--ui-tbl-ink) !important; background: transparent !important;"},
                 ],
                 sort_action="native", filter_action="native", page_action="none",
                 style_table={"maxHeight": "55vh", "overflowY": "auto"},
@@ -402,14 +403,12 @@ def _color_mode_switch() -> html.Div:
 
 _PANEL = {
     "borderRadius": "16px", "overflow": "hidden", "marginBottom": "18px",
-    "border": "1px solid rgba(128,128,128,0.20)", "boxShadow": "0 1px 3px rgba(0,0,0,0.10)",
 }
 
 # "TOTAL AVG / MONTH" overlay box for the Chart.js average-by-category charts.
 _AVG_TOTAL_STYLE = {
     "position": "absolute", "top": "18px", "right": "26px", "zIndex": 5,
-    "border": "1px solid #3987e5", "borderRadius": "6px", "padding": "6px 12px",
-    "background": "rgba(10,16,28,0.55)", "textAlign": "right", "lineHeight": "1.3",
+    "borderRadius": "8px", "padding": "6px 12px", "textAlign": "right", "lineHeight": "1.3",
     "pointerEvents": "none",
 }
 
@@ -878,8 +877,7 @@ def build_layout(portfolio) -> dbc.Container:
             html.Div(id="ignore_changed", style={"display": "none"}),
         ], className="dbc ui-actions", style={"flex": "1 1 0", "width": "auto", "minWidth": "320px", "padding": "10px 14px", "display": "flex", "alignItems": "center", "justifyContent": "flex-end", "gap": "8px", "flexWrap": "wrap"}),
     ], id="spending-controls", style={
-        "backgroundColor": "rgba(255,255,255,0.04)", "border": "1px solid rgba(255,255,255,0.09)",
-        "backdropFilter": "blur(8px)", "padding": "6px 12px", "borderRadius": "14px",
+        "padding": "6px 12px", "borderRadius": "14px",
         "marginBottom": "14px", "display": "flex", "alignItems": "center", "flexWrap": "wrap",
         "marginLeft": "0", "marginRight": "0"}, className="ui-controls")
 
@@ -888,7 +886,7 @@ def build_layout(portfolio) -> dbc.Container:
         _graph_panel("trend-chart", "380px"),
         html.Div([
             html.Div("Income vs Expenses Distribution",
-                     style={"fontSize": "15px", "fontWeight": "700", "marginBottom": "12px", "color": "#dfe3ea"}),
+                     style={"fontSize": "15px", "fontWeight": "700", "marginBottom": "12px"}),
             html.Div([
                 html.Div([
                     html.Div("Income Sources", style={"fontSize": "12px", "opacity": 0.65,
@@ -903,7 +901,7 @@ def build_layout(portfolio) -> dbc.Container:
                              style={"position": "relative", "height": "470px"}),
                 ], style={"flex": "1", "minWidth": "0"}),
             ], style={"display": "flex", "gap": "24px"}),
-        ], style={**_PANEL, "padding": "16px 20px"}),
+        ], className="ui-panel", style={**_PANEL, "padding": "16px 20px"}),
         html.Div([
             html.Small("💡 Click the red ✕ under a category to remove it — the total re-adjusts.",
                        style={"opacity": "0.7", "fontSize": "0.82rem"}),
@@ -915,11 +913,11 @@ def build_layout(portfolio) -> dbc.Container:
         html.Div([
             html.Div(id="avg_spend_total", style=_AVG_TOTAL_STYLE),
             html.Div(html.Canvas(id="avg_spend_canvas"), style={"position": "relative", "height": "430px"}),
-        ], style={**_PANEL, "position": "relative", "padding": "16px 20px"}),
+        ], className="ui-panel", style={**_PANEL, "position": "relative", "padding": "16px 20px"}),
         html.Div([
             html.Div(id="avg_income_total", style=_AVG_TOTAL_STYLE),
             html.Div(html.Canvas(id="avg_income_canvas"), style={"position": "relative", "height": "430px"}),
-        ], style={**_PANEL, "position": "relative", "padding": "16px 20px"}),
+        ], className="ui-panel", style={**_PANEL, "position": "relative", "padding": "16px 20px"}),
         dbc.Row([
             dbc.Col(_graph_panel("monthly-comparison", "400px"), xs=12, lg=6),
             dbc.Col(_graph_panel("top-expenses", "400px"), xs=12, lg=6),
@@ -950,13 +948,13 @@ def build_layout(portfolio) -> dbc.Container:
                 html.Div([
                     html.Img(src=get_asset_url("logo.svg"), alt="",
                              style={"height": "40px", "width": "40px", "marginRight": "12px"}),
-                    html.Span("Finance Dashboard", style={"fontWeight": "800", "fontSize": "1.7rem", "letterSpacing": "-0.5px"}),
+                    html.Span("Finance Dashboard", className="ui-title", style={"fontWeight": "800", "fontSize": "1.7rem", "letterSpacing": "-0.5px"}),
                 ], style={"display": "flex", "alignItems": "center"}),
                 html.Div("Track your spending and your investments in one place",
                          style={"opacity": "0.55", "fontSize": "0.9rem", "marginTop": "2px"}),
             ]),
             _color_mode_switch(),
-        ], style={"marginTop": "8px", "marginBottom": "14px", "display": "flex",
+        ], className="ui-header", style={"marginTop": "4px", "marginBottom": "14px", "display": "flex",
                   "alignItems": "center", "justifyContent": "space-between"}),
         controls,
         dbc.Tabs([

@@ -1,6 +1,45 @@
 import { CompanyTypes, createScraper } from 'israeli-bank-scrapers';
 import fs from 'fs';
 import { mergeAccountFile } from './mergeTransactions.js';
+import puppeteer from 'puppeteer';
+
+// --- Cloudflare workaround, amex / isracard ONLY -------------------------------
+// he.americanexpress.co.il (and Isracard, same backend) sit behind Cloudflare bot
+// protection. The login PAGE loads fine, but every POST to
+// /services/ProxyRequestHandler.ashx — the first one being ValidateIdData, before
+// the password is ever sent — is answered with the "Sorry, you have been blocked"
+// HTML page when the browser admits to being automated (navigator.webdriver ===
+// true). The library (6.13.3) only renames "HeadlessChrome" in the user agent,
+// which is not enough; a visible browser (showBrowser) is blocked just the same.
+// Upstream: eshaham/israeli-bank-scrapers issue #1181, PRs #1186 / #1199 / #1159
+// (all still open). Until one is released we launch the browser for these two
+// providers ourselves, without Chrome's automation markers, and hand it to the
+// library. Every other provider keeps the library's own, unmodified launch.
+const CLOUDFLARE_GUARDED = new Set(['amex', 'isracard']);
+
+export async function launchUnflaggedBrowser(options, args) {
+  return puppeteer.launch({
+    headless: !options.showBrowser,
+    executablePath: options.executablePath,
+    timeout: options.timeout,
+    ignoreDefaultArgs: ['--enable-automation'],
+    args: [...args, '--disable-blink-features=AutomationControlled'],
+  });
+}
+
+export async function unflaggedPreparePage(page) {
+  await page.evaluateOnNewDocument(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => false });
+  });
+  await page.setExtraHTTPHeaders({ 'accept-language': 'he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7' });
+}
+
+// The library's fetchPostWithinPage puts the whole request body into its parse-error
+// message — for a login call that is the ID number, the card digits and the password.
+// Never let that reach the console / fetch log.
+function redactRequestData(message) {
+  return String(message).replace(/, data: \{.*?\}, extraHeaders: /s, ', data: [redacted], extraHeaders: ');
+}
 
 
 async function scrapeJob(credentials, options, outputDir) {
@@ -25,8 +64,22 @@ async function scrapeJob(credentials, options, outputDir) {
     let scrapeResult;
     const maxAttempts = 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const scraper = createScraper(jobOptions);
-      scrapeResult = await scraper.scrape(credentials);
+      let ownBrowser = null;
+      const attemptOptions = { ...jobOptions };
+      if (CLOUDFLARE_GUARDED.has(credentials.companyId)) {
+        ownBrowser = await launchUnflaggedBrowser(options, jobOptions.args);
+        attemptOptions.browser = ownBrowser;   // the library closes it when the scrape ends
+        attemptOptions.preparePage = unflaggedPreparePage;
+        // Cloudflare occasionally answers the first page load with a 403 check page.
+        attemptOptions.navigationRetryCount = 2;
+      }
+      try {
+        const scraper = createScraper(attemptOptions);
+        scrapeResult = await scraper.scrape(credentials);
+      } finally {
+        // Safety net: if the library threw before its own cleanup, don't leak a Chrome.
+        if (ownBrowser && ownBrowser.connected) await ownBrowser.close().catch(() => {});
+      }
       if (scrapeResult.success) break;
       const retryable = scrapeResult.errorType === 'TIMEOUT' || scrapeResult.errorType === 'GENERIC';
       if (!retryable || attempt === maxAttempts) break;
@@ -61,7 +114,7 @@ async function scrapeJob(credentials, options, outputDir) {
         console.log(`${scraperName} - found ${merged.found} transactions for account number ${account.accountNumber} (${outcome})`);
       });
     } else {
-      throw new Error(`${scrapeResult.errorType}: ${scrapeResult.errorMessage}`);
+      throw new Error(`${scrapeResult.errorType}: ${redactRequestData(scrapeResult.errorMessage)}`);
     }
   } catch(e) {
      console.error(`${scraperName} - scraping failed for the following reason: ${e.message}`);
