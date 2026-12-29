@@ -199,6 +199,7 @@ def _strip_double_counting(expenses: pd.DataFrame, cc_ids: list[str]) -> pd.Data
         pattern = ".*" + re.escape(str(cc)) + re.escape(config.CREDIT_CARD_SETTLEMENT_SUFFIX) + ".*"
         exp = exp[~exp["description"].str.contains(pattern, regex=True, na=False)]
     exp = exp[~exp["description"].str.contains(config.INTERNAL_TRANSFER_PATTERN, regex=True, na=False)]
+    exp = exp[~exp["description"].str.contains(config.CARD_ISSUER_SETTLEMENT_PATTERN, case=False, regex=True, na=False)]
     return exp
 
 

@@ -58,6 +58,11 @@ LOCAL_CURRENCY_PATTERN = "ILS|₪"  # anything NOT matching this is "foreign"
 # combined ("Summary") view is not double-counted.
 CREDIT_CARD_SETTLEMENT_SUFFIX = " - כרטיסי אשראי לי"
 INTERNAL_TRANSFER_PATTERN = "העברה מהחשבון|עפ.י הרשאה כאל"
+# Some banks name the card company instead of the card number on the settlement
+# line. American Express is itemised from its own login, so its monthly debit
+# must not be counted again. (Amex Israel is run by Isracard; no other Isracard
+# card is scraped here, so an Isracard debit is the Amex settlement too.)
+CARD_ISSUER_SETTLEMENT_PATTERN = "אמריקן אקספרס|אמריקן אקספר|אמקס|ישראכרט|american express|amex|isracard"
 
 # A card/account name is treated as a *bank* account (as opposed to a credit
 # card) when it contains none of these provider keywords.
