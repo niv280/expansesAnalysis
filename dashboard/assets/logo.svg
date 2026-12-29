@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Finance Dashboard logo">
+  <rect x="32" y="32" width="960" height="960" rx="210" fill="#0f203d"/>
+  <g fill="#2e9e5b">
+    <rect x="128" y="640" width="124" height="180" rx="30"/>
+    <rect x="323" y="520" width="124" height="300" rx="30"/>
+    <rect x="518" y="400" width="124" height="420" rx="30"/>
+    <rect x="713" y="250" width="124" height="570" rx="30"/>
+  </g>
+  <polyline points="190,545 385,425 580,305 775,155" fill="none" stroke="#ffffff" stroke-width="34"
+            stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#ffffff">
+    <circle cx="190" cy="545" r="34"/>
+    <circle cx="385" cy="425" r="34"/>
+    <circle cx="580" cy="305" r="34"/>
+    <circle cx="775" cy="155" r="34"/>
+  </g>
+</svg>

@@ -1,11 +1,11 @@
 {
-  "savedAt": "2026-07-28",
-  "israeli_bank_scrapers_version": "6.9.0",
-  "package_json_spec": "^6.1.2",
-  "puppeteer": "24.43.1",
-  "overrides": "none",
-  "postinstall": "node scripts/apply-cal-login-fix.cjs",
-  "cal_fix_marker_present": true,
-  "accounts_working": "beinleumi, max, visaCal, leumi (all)",
-  "note": "Cal login typing-race fix applied via scripts/apply-cal-login-fix.cjs (postinstall). 6.9.0 shares the same visa-cal.js anchor as 5.4.0 so the patch attaches. Leumi WORKS on 6.9.0 (earlier #1106 no longer blocking)."
+ "savedAt": "2026-12-28",
+ "israeli_bank_scrapers_version": "6.13.3",
+ "package_json_spec": "^6.1.2",
+ "puppeteer": "24.43.1",
+ "overrides": "none",
+ "postinstall": "node scripts/apply-cal-login-fix.cjs",
+ "cal_fix_marker_present": true,
+ "accounts_working": "on 6.9.0: beinleumi, visaCal, leumi; max stopped on 2026-12-07. Not yet confirmed with a real fetch on 6.13.3.",
+ "note": "Updated 6.9.0 -> 6.13.3 on 2026-12-28 (npm update, within ^6.1.2) because Max put a bot check (Radware captcha) in front of www.max.co.il/login and the 6.9.0 scraper waits for a link on that page; 6.13.2 logs in through Max's web API instead. The Cal login typing-race fix (scripts/apply-cal-login-fix.cjs, postinstall) still attaches: same visa-cal.js anchor. Roll back with: npm install israeli-bank-scrapers@6.9.0 && node scripts/apply-cal-login-fix.cjs (npm install <package> does not run postinstall; the dashboard's Fetch also re-applies the fix before every scrape)"
 }

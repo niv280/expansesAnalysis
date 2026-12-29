@@ -10,7 +10,7 @@ lets you **categorise** spending with your own manually-defined categories, and
 
 ## Features
 
-- **Scrape** bank + credit-card accounts (Leumi, Beinleumi, Max, Visa Cal, …) with one **Fetch** button — incremental, so re-fetching only pulls new transactions.
+- **Scrape** bank + credit-card accounts (Leumi, Beinleumi, Max, Visa Cal, …) with one **Fetch** button — incremental, so re-fetching only pulls new transactions. Each fetch re-reads the last few days (duplicates are skipped) and replaces stored *pending* rows with the provider's current list, so a charge is never counted next to its own settled version.
 - **Manual categorisation** — click any slice to assign a category; rules are stored in `data/categories.json`.
 - KPI cards, income-vs-expense trend, category breakdown, per-account spending, top expenses, and a summary table.
 - **Ignore rules** to hide internal transfers / noise (by category or by individual transaction).
@@ -42,7 +42,8 @@ transactions/
 │   └── state.py           #   reloadable app state
 ├── src/                   # Node.js scraper (israeli-bank-scrapers + puppeteer)
 │   ├── index.js
-│   └── scrape/scrapeWrapper.js
+│   ├── scrape/scrapeWrapper.js      #   logs in, one account at a time
+│   └── scrape/mergeTransactions.js  #   merges a fetch into the CSV (duplicates, pending rows)
 └── tools/                 # data validation / comparison / backfill scripts
 ```
 
@@ -225,6 +226,12 @@ Read-only data helpers for keeping your history complete:
 python3 tools/validate_data.py     # find date gaps / missing history
 python3 tools/compare_data.py      # compare existing data vs a fresh scrape
 python3 tools/merge_missing.py     # backfill missing transactions
+```
+
+Offline checks (synthetic data, no bank login):
+```bash
+node tools/check_merge.mjs         # the scraper's CSV merge
+python3 tools/check_pending.py     # pending-row handling, fetch planning, Fetch summary
 ```
 
 ## Security

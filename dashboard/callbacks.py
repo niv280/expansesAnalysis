@@ -11,10 +11,10 @@ from dash import Input, Output, State, callback_context, html, no_update
 from . import charts, config, invest_charts, investments, loader, networth, networth_charts, quotes
 from .categorize import canonical, tx_key
 from .filters import add_internal_transfers_to_ignore, apply_filters, ignored_transactions_rows
-from .layout import (data_status_strip, flows_total_strip, investment_kpi_cards, networth_kpi_cards,
-                     kpi_cards, panel_style)
+from .layout import (data_status_strip, fetch_summary_content, flows_total_strip, investment_kpi_cards,
+                     networth_kpi_cards, kpi_cards, panel_style)
 from .metrics import account_status_rows, calculate_metrics, summary_rows
-from .scraper import run_fetch
+from .scraper import failed_fetch_summary, run_fetch, summarize_fetch
 from .state import AppState
 from .theme import get_theme
 
@@ -681,29 +681,39 @@ def register_callbacks(app, state: AppState) -> None:
         Output("month", "value", allow_duplicate=True),
         Output("loading-fetchData", "children"),
         Output("transfer_feedback", "children", allow_duplicate=True),
+        Output("fetch_summary_body", "children"),
+        Output("fetch_summary_modal", "is_open"),
         Input("fetch_data", "n_clicks"),
         prevent_initial_call=True,
     )
     def fetch_data(n_clicks):
-        out, err = run_fetch()
+        from datetime import datetime
+        # The scraper's per-account results (new / found / failures) are parsed into a
+        # summary and shown in a pop-up, so a failed login is never silent.
+        try:
+            summary = summarize_fetch(run_fetch())
+        except Exception as exc:  # config unreadable, node missing, backup failed...
+            summary = failed_fetch_summary(exc)
         state.reload()
         added, pairs = state.detect_transfers()  # auto-ignore newly-scraped internal transfers
-        from datetime import datetime
-        # Surface per-account scraper failures — the node scraper logs them but the
-        # dashboard used to discard its output, so a Cal login failure looked silent.
-        fails = []
-        for line in ((out or "") + "\n" + (err or "")).splitlines():
-            if "scraping failed for the following reason:" in line:
-                name, _, reason = line.partition(" - scraping failed for the following reason:")
-                fails.append(f"{name.strip()}: {reason.strip()}")
-        bits = []
-        if fails:
-            bits.append(f"⚠️ {len(fails)} account(s) failed — " + "; ".join(fails[:5]))
-        if added:
-            bits.append(f"✓ Auto-ignored {added} internal-transfer entry(s) from {pairs} pair(s).")
-        if not fails and not added:
-            bits.append("✓ Fetch complete.")
-        return str(datetime.today().year), "All", "", "  ".join(bits)
+        totals = summary["totals"]
+        problems = totals["failed"] + totals["not_run"]
+        if summary["fatal"] and not totals["ok"]:
+            feedback = "⚠️ Fetch did not run."
+        elif problems:
+            feedback = f"⚠️ {problems} of {totals['logins']} login(s) failed · {totals['new']} new"
+        else:
+            feedback = f"✓ Fetch complete · {totals['new']} new"
+        return (str(datetime.today().year), "All", "", feedback,
+                fetch_summary_content(summary, (added, pairs)), True)
+
+    @app.callback(
+        Output("fetch_summary_modal", "is_open", allow_duplicate=True),
+        Input("close_fetch_summary", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def close_fetch_summary(n_clicks):
+        return False
 
     # --- Net Value tab (Finance_summary.xlsx tracker) -----------------------
     @app.callback(

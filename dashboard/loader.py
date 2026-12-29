@@ -7,6 +7,8 @@ class and fixes two long-standing issues:
   inflate transaction counts and averages).
 * Dates are parsed exactly once into a tz-naive ``datetime`` column, so the rest
   of the app never re-parses strings with ``format="mixed"`` all over the place.
+* A pending row is not counted next to its own settled version (see
+  ``_drop_superseded_pending``).
 """
 from __future__ import annotations
 
@@ -60,6 +62,97 @@ def _load_csv(path: str | Path) -> pd.DataFrame:
     df["datetime"] = _parse_dates(df["date"])
     df = df[df["datetime"].notna()].reset_index(drop=True)
     return df
+
+
+# --- Pending rows -------------------------------------------------------------
+# A provider lists a transaction as ``pending`` until it settles; the settled
+# version usually comes with another date, sometimes another identifier or a
+# slightly different amount. The scraper replaces stored pending rows on every
+# fetch (src/scrape/mergeTransactions.js), but between fetches -- or when a
+# login fails -- a pending row and its settled twin can sit side by side in the
+# file. Counting both would double the charge, so the pending one is hidden here.
+_TWIN_DAYS_BEFORE = 7        # the settled row may be dated this many days earlier...
+_TWIN_DAYS_AFTER = 14        # ...or this many days later than the pending one
+_REPEAT_DAYS = 10            # copies of one pending row lie at most this far apart
+_NOT_FINAL_MEMO = "הסכום לא סופי"   # Cal: "the amount is not final"
+_NOT_FINAL_TOLERANCE = 0.10  # such a row may settle up to 10% off...
+_NOT_FINAL_DAYS = (-1, 10)   # ...within this many days
+
+
+def _norm_description(text) -> str:
+    return re.sub(r"[\s\"'.,\-]+", "", str(text)).lower()
+
+
+def _similar_description(a: str, b: str) -> bool:
+    """Same merchant: equal, or one is a cut-off form of the other."""
+    if a == b:
+        return True
+    short, long_ = sorted((a, b), key=len)
+    return len(short) >= 4 and long_.startswith(short)
+
+
+def _drop_superseded_pending(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop pending rows that would count one transaction twice.
+
+    * Repeated copies of one pending row (same identifier, amount and
+      description within a few days -- Leumi re-lists a pending charge with a
+      fresh timestamp on every scrape) collapse to the latest copy.
+    * A pending row is dropped when a completed row of the same account has the
+      same amount, the same merchant and a nearby date. Rows Cal marks as
+      "amount not final" may differ by a few percent. Matching is one-to-one:
+      one settled row hides one pending row, never two.
+
+    Pending rows without a settled twin stay: they are real, upcoming charges.
+    """
+    if df.empty or "status" not in df.columns:
+        return df
+    is_pending = df["status"].astype(str).str.strip().str.lower() == "pending"
+    if not is_pending.any():
+        return df
+
+    desc = df["description"].map(_norm_description)
+    drop: set = set()
+
+    # 1) repeated copies of the same pending row -> keep the latest
+    pending = df[is_pending].sort_values("datetime")
+    ident = pending["identifier"].map(lambda v: "" if pd.isna(v) else str(v).strip())
+    groups = pending[ident != ""].groupby(
+        [ident[ident != ""], pending["chargedAmount"].round(2), desc[pending.index]], sort=False)
+    for _, group in groups:
+        rows = list(group.itertuples())
+        for earlier, later in zip(rows, rows[1:]):
+            if (later.datetime - earlier.datetime).days <= _REPEAT_DAYS:
+                drop.add(earlier.Index)
+
+    # 2) pending rows whose settled twin is on file
+    done = df[~is_pending]
+    used: set = set()
+    memo = df["memo"].astype(str) if "memo" in df.columns else pd.Series("", index=df.index)
+
+    def twin(row, tolerance: float, days_before: float, days_after: float):
+        amount = row.chargedAmount
+        if amount == 0:
+            return None
+        delta = (done["datetime"] - row.datetime).dt.total_seconds() / 86400
+        gap = (done["chargedAmount"] - amount).abs()
+        ok = (delta >= -days_before) & (delta <= days_after) & ~done.index.isin(used)
+        ok &= (gap < 0.005) if tolerance == 0 else ((gap <= abs(amount) * tolerance) & (done["chargedAmount"] * amount > 0))
+        for idx in delta[ok].abs().sort_values().index:            # nearest in time first
+            if _similar_description(desc[row.Index], desc[idx]):
+                return idx
+        return None
+
+    for row in pending.itertuples():
+        if row.Index in drop:
+            continue
+        match = twin(row, 0, _TWIN_DAYS_BEFORE, _TWIN_DAYS_AFTER)
+        if match is None and _NOT_FINAL_MEMO in memo[row.Index]:
+            match = twin(row, _NOT_FINAL_TOLERANCE, -_NOT_FINAL_DAYS[0], _NOT_FINAL_DAYS[1])
+        if match is not None:
+            used.add(match)
+            drop.add(row.Index)
+
+    return df.drop(index=list(drop)).reset_index(drop=True) if drop else df
 
 
 @dataclass
@@ -147,7 +240,7 @@ def load_portfolio(data_dir: str | Path = config.DATA_DIR) -> Portfolio:
         except Exception as exc:  # pragma: no cover - defensive
             print(f"Warning: could not load {f}: {exc}")
             continue
-        accounts[_clean_name(f)] = _account_from_frame(_clean_name(f), df)
+        accounts[_clean_name(f)] = _account_from_frame(_clean_name(f), _drop_superseded_pending(df))
 
     cc_ids = _credit_card_ids(accounts.keys())
 

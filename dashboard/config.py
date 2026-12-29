@@ -39,6 +39,14 @@ SCRAPER_ENTRY: Path = PROJECT_ROOT / "src" / "index.js"
 
 TRANSACTION_GLOB = "transactions_*.csv"
 
+# Fetch planning (dashboard/scraper.py). Every Fetch re-reads a little of what is
+# already on file -- duplicates are skipped by src/scrape/mergeTransactions.js --
+# so that a transaction posted late, or one that was still pending last time, is
+# picked up with its final details.
+FETCH_OVERLAP_DAYS = 7              # start this many days before the last settled transaction
+PENDING_RECHECK_DAYS = 365          # stored pending rows younger than this are re-checked...
+PENDING_RECHECK_MARGIN_DAYS = 7     # ...by starting this many days before the oldest of them
+
 # --- Currency / locale -----------------------------------------------------
 CURRENCY_SYMBOL = "₪"
 LOCAL_CURRENCY_PATTERN = "ILS|₪"  # anything NOT matching this is "foreign"

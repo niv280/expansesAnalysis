@@ -4,7 +4,8 @@
         ".config.json is git-ignored and must NEVER be committed: it holds bank passwords in plain text.",
         "companyId must be one of the israeli-bank-scrapers ids: amex, behatsdaa, beinleumi, beyahadBishvilha, discount, hapoalim, isracard, leumi, massad, max, mercantile, mizrahi, oneZero, otsarHahayal, pagi, union, visaCal, yahav.",
         "Most providers take username + password. Some use other fields (e.g. isracard/amex: id, card6Digits, password; hapoalim: userCode, password; discount: id, password, num) - see the israeli-bank-scrapers README.",
-        "startDate (YYYY-MM-DD) under options is the first-fetch start for a brand-new account; a per-account startDate overrides it. The dashboard's Fetch button then continues from the day after the last transaction already on disk.",
+        "Every entry needs a username: it also names the data file (transactions_<companyId>_<username>_<account>.csv). For providers that log in with other fields, add \"username\" as a short label of your choice (letters and digits, no underscores).",
+        "startDate (YYYY-MM-DD) under options is the first-fetch start for a brand-new account; a per-account startDate overrides it. After that the dashboard's Fetch button continues from a few days before the last settled transaction already on disk (duplicates are skipped).",
         "executablePath is the Chrome/Chromium binary Puppeteer launches, e.g. ~/.cache/puppeteer/chrome/linux-<version>/chrome-linux64/chrome."
     ],
     "options": {

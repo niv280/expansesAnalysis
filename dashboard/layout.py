@@ -9,8 +9,9 @@ from datetime import datetime
 import dash_bootstrap_components as dbc
 import dash_daq as daq
 import dash_loading_spinners as dls
-from dash import dash_table, dcc, html
+from dash import dash_table, dcc, get_asset_url, html
 
+from . import config
 from . import theme as theme_mod
 
 _BTN = {
@@ -152,6 +153,146 @@ def _ignored_modal() -> dbc.Modal:
                        color="secondary", style={"borderRadius": "8px", "fontWeight": "600"}),
         ]),
     ], size="xl", id="ignored_modal", is_open=False)
+
+
+def _fetch_summary_modal() -> dbc.Modal:
+    """Pop-up shown when a Fetch ends; the body is filled by ``fetch_summary_content``."""
+    return dbc.Modal([
+        dbc.ModalHeader(dbc.ModalTitle("Fetch summary", style={"fontSize": "20px", "fontWeight": "bold"})),
+        dbc.ModalBody(id="fetch_summary_body"),
+        dbc.ModalFooter([
+            dbc.Button([html.I(className="fa fa-check me-2"), "OK"], id="close_fetch_summary", color="primary",
+                       style={"borderRadius": "8px", "fontWeight": "600", "minWidth": "110px"}),
+        ]),
+    ], size="lg", id="fetch_summary_modal", is_open=False, centered=True, scrollable=True)
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count:,} {word}" + ("" if count == 1 else "s")
+
+
+def _duration(seconds: int) -> str:
+    minutes, secs = divmod(int(seconds), 60)
+    return f"{minutes}m {secs:02d}s" if minutes else f"{secs}s"
+
+
+def fetch_summary_content(summary: dict, auto_ignored: tuple[int, int] = (0, 0)) -> list:
+    """Body of the post-Fetch pop-up: headline, totals, then one row per account.
+
+    ``summary`` comes from ``scraper.summarize_fetch``; ``auto_ignored`` is the
+    ``(entries, pairs)`` result of the internal-transfer detection that follows a Fetch.
+    """
+    totals, logins, fatal = summary["totals"], summary["logins"], summary.get("fatal")
+    problems = totals["failed"] + totals["not_run"]
+
+    if fatal and not totals["ok"]:
+        color, icon, headline = "danger", "fa-circle-xmark", "The fetch did not run"
+    elif problems:
+        color, icon = "warning", "fa-triangle-exclamation"
+        headline = f"Fetch finished with problems: {problems} of {_plural(totals['logins'], 'login')} did not complete"
+    elif totals["new"]:
+        color, icon = "success", "fa-circle-check"
+        headline = f"Fetch complete: {_plural(totals['new'], 'new transaction')}"
+    else:
+        color, icon, headline = "success", "fa-circle-check", "Fetch complete: everything was already up to date"
+
+    def tile(value, label, cls=""):
+        return dbc.Col(html.Div([
+            html.Div(str(value), className=f"fw-bold {cls}", style={"fontSize": "1.6rem", "lineHeight": "1.15"}),
+            html.Div(label, style={"fontSize": "12px", "opacity": "0.7"}),
+        ], className="border rounded text-center py-2 px-1 h-100"), xs=6, md=3)
+
+    def account_cell(login, account=None, **style):
+        emoji = "💳" if any(p in login["company"].lower() for p in config.CREDIT_CARD_PROVIDERS) else "🏦"
+        bits = [html.Span(f"{emoji} {login['company']}", className="fw-semibold"),
+                html.Span(f" · {login['user']}", style={"opacity": "0.65"})]
+        if account:
+            bits.append(html.Span(f" · {account}", className="fw-semibold"))
+        return html.Td(bits, style={"whiteSpace": "nowrap", **style})
+
+    def from_cell(login, **style):
+        try:
+            start = f"{datetime.strptime(login['start'][:10], '%Y-%m-%d'):%d %b %Y}"
+        except ValueError:
+            start = login["start"]
+        cell = [start + (" (full history)" if login["kind"] == "new" else "")]
+        if login.get("pending"):
+            # The fetch reached back to stored pending rows to pick up their final versions.
+            cell.append(note(f"to re-check {_plural(login['pending'], 'pending row')}"))
+        return html.Td(cell, style={"whiteSpace": "nowrap", **style})
+
+    def number_cell(value, highlight=False, **style):
+        return html.Td(f"{value:,}" if value is not None else "—",
+                       className="text-end" + (" fw-bold text-success" if highlight else ""),
+                       style={"fontVariantNumeric": "tabular-nums", **style})
+
+    def note(text):
+        return html.Div(text, style={"fontSize": "12px", "opacity": "0.75", "marginTop": "3px"})
+
+    rows = []
+    for login in logins:
+        retried = (note(f"Succeeded on attempt {login['attempts']}")
+                   if login["status"] == "ok" and login["attempts"] > 1 else None)
+        if login["status"] == "failed":
+            reason = login["error"] or "Scraper error"
+            if login["attempts"] > 1:
+                reason += f" · tried {login['attempts']} times"
+            # The technical message gets its own full-width line under the row, so a long
+            # one cannot squeeze the other columns; the two lines read as one entry.
+            joined = {"borderBottomWidth": "0"} if login["error_detail"] else {}
+            rows.append(html.Tr([account_cell(login, **joined), from_cell(login, **joined),
+                                 number_cell(None, **joined), number_cell(None, **joined),
+                                 html.Td([dbc.Badge("Failed", color="danger"), note(reason)], style=joined)]))
+            if login["error_detail"]:
+                rows.append(html.Tr(html.Td(login["error_detail"], colSpan=5, style={
+                    "fontSize": "12px", "opacity": "0.65", "paddingTop": "0", "wordBreak": "break-word"})))
+        elif login["status"] == "not_run":
+            rows.append(html.Tr([account_cell(login), from_cell(login), number_cell(None), number_cell(None),
+                                 html.Td(dbc.Badge("Did not run", color="secondary"))]))
+        elif not login["accounts"]:
+            rows.append(html.Tr([account_cell(login), from_cell(login), number_cell(0), number_cell(0),
+                                 html.Td([dbc.Badge("Nothing returned", color="secondary"), retried])]))
+        else:
+            for i, account in enumerate(login["accounts"]):
+                cleared = account.get("pending_cleared", 0)
+                if account["created"]:
+                    badge = dbc.Badge("New account", color="primary")
+                elif account["new"] or cleared:
+                    badge = dbc.Badge("Updated", color="success")
+                else:
+                    badge = dbc.Badge("Up to date", color="secondary")
+                settled = note(f"{_plural(cleared, 'pending row')} settled or dropped") if cleared else None
+                rows.append(html.Tr([account_cell(login, account["account"]), from_cell(login),
+                                     number_cell(account["found"]), number_cell(account["new"], bool(account["new"])),
+                                     html.Td([badge, settled, retried if i == 0 else None])]))
+
+    body = [dbc.Alert([html.I(className=f"fa {icon} me-2"), headline], color=color,
+                      className="fw-semibold", style={"marginBottom": "14px"})]
+    if fatal:
+        body.append(html.Div(fatal, className="text-danger",
+                             style={"fontSize": "13px", "marginBottom": "12px", "wordBreak": "break-word"}))
+    if logins:
+        body.append(dbc.Row([
+            tile(f"{totals['new']:,}", "New transactions", "text-success" if totals["new"] else ""),
+            tile(f"{totals['ok']}/{totals['logins']}", "Logins succeeded"),
+            tile(problems, "Failed", "text-danger" if problems else ""),
+            tile(auto_ignored[0], "Transfers auto-ignored"),
+        ], className="g-2 mb-3"))
+        body.append(dbc.Table([
+            html.Thead(html.Tr([html.Th("Account"), html.Th("Fetched from"), html.Th("Found", className="text-end"),
+                                html.Th("New", className="text-end"), html.Th("Status")])),
+            html.Tbody(rows),
+        ], size="sm", hover=True, responsive=True, className="align-middle mb-2"))
+
+    foot = [f"Started {summary['started']} · took {_duration(summary['duration_s'])}"]
+    if auto_ignored[0]:
+        entries = "entry was" if auto_ignored[0] == 1 else "entries were"
+        foot.append(f"{auto_ignored[0]:,} internal-transfer {entries} added to the ignore list automatically "
+                    f"(from {_plural(auto_ignored[1], 'pair')}).")
+    if problems and logins:
+        foot.append("Accounts that failed keep the data they already had. Press Fetch again to retry them.")
+    body.extend(html.Div(line, style={"fontSize": "12.5px", "opacity": "0.7", "marginTop": "4px"}) for line in foot)
+    return body
 
 
 def _show_category_modal() -> dbc.Modal:
@@ -805,7 +946,8 @@ def build_layout(portfolio) -> dbc.Container:
         html.Div([
             html.Div([
                 html.Div([
-                    html.Span("💰", style={"fontSize": "26px", "marginRight": "10px"}),
+                    html.Img(src=get_asset_url("logo.svg"), alt="",
+                             style={"height": "40px", "width": "40px", "marginRight": "12px"}),
                     html.Span("Finance Dashboard", style={"fontWeight": "800", "fontSize": "1.7rem", "letterSpacing": "-0.5px"}),
                 ], style={"display": "flex", "alignItems": "center"}),
                 html.Div("Track your spending and your investments in one place",
@@ -822,7 +964,8 @@ def build_layout(portfolio) -> dbc.Container:
             dbc.Tab(_data_status_content(), label="🗂 Data Status", tab_id="tab-status"),
         ], id="main-tabs", active_tab="tab-dashboard", className="mt-2 mb-2"),
         html.Div([
-            dbc.Row([_update_category_modal(), _show_category_modal(), _add_data_modal(), _ignore_data_modal(), _ignored_modal()]),
+            dbc.Row([_update_category_modal(), _show_category_modal(), _add_data_modal(), _ignore_data_modal(),
+                     _ignored_modal(), _fetch_summary_modal()]),
             html.Div(id="current_description_store", style={"display": "none"}),
             html.Div(id="current_is_income_store", style={"display": "none"}),
             dcc.Store(id="pie_data"),
