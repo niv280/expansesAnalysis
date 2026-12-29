@@ -16,7 +16,7 @@ from . import theme as theme_mod
 
 _BTN = {
     "borderRadius": "8px", "fontWeight": "600", "fontSize": "13px",
-    "padding": "8px 14px", "marginRight": "6px", "border": "none",
+    "padding": "8px 14px", "border": "none", "whiteSpace": "nowrap",
     "boxShadow": "0 2px 6px rgba(0,0,0,0.25)", "letterSpacing": "0.3px",
 }
 
@@ -34,11 +34,12 @@ def _stat_card(value, label, color, theme: dict, sub=None, col_props=None) -> db
             html.Div(label.upper(), style={
                 "fontSize": "10px", "fontWeight": "700", "letterSpacing": "0.6px",
                 "color": sub_text, "marginBottom": "7px"}),
-            html.Div(value, style={
-                "fontSize": "22px", "fontWeight": "700", "color": color, "lineHeight": "1.1"}),
+            html.Div(value, className="kpi-value", **{"data-kpi": label}, style={
+                "fontSize": "22px", "fontWeight": "700", "color": color, "lineHeight": "1.1",
+                "fontVariantNumeric": "tabular-nums"}),
             html.Div(sub or "", style={"fontSize": "10px", "color": sub_text,
                                        "marginTop": "3px", "minHeight": "13px"}),
-        ], style={
+        ], className="kpi-tile", style={
             "backgroundColor": theme["card_bg"], "padding": "15px 17px", "borderRadius": "14px",
             "border": f"1px solid {theme['grid']}", "borderTop": f"3px solid {color}",
             "boxShadow": theme["shadow"], "height": "100%"}),
@@ -421,7 +422,7 @@ def _graph_panel(graph_id: str, height: str, panel_id: str | None = None):
             dcc.Graph(id=graph_id, style={"height": height},
                       config={"displayModeBar": False, "responsive": True}),
             speed_multiplier=2, color="#3987e5"),
-        style=_PANEL, **kwargs)
+        className="ui-panel", style=_PANEL, **kwargs)
 
 
 def panel_style(visible: bool) -> dict:
@@ -474,7 +475,7 @@ def _data_status_content() -> html.Div:
             ],
             sort_action="native",
         ),
-    ], className="dbc", style={**_PANEL, "padding": "18px 20px", "overflow": "visible", "marginTop": "18px"})
+    ], className="dbc ui-panel", style={**_PANEL, "padding": "18px 20px", "overflow": "visible", "marginTop": "18px"})
 
 
 _LEVEL_COLORS = {
@@ -695,7 +696,7 @@ def _upload_panel() -> html.Div:
                         children=html.Div(id="invest_quotes_spinner"),
                         style={"display": "inline-block", "marginLeft": "10px"}),
         ], style={"marginTop": "8px", "display": "flex", "alignItems": "center"}),
-    ], style={**_PANEL, "padding": "18px 20px", "overflow": "visible", "marginTop": "18px"})
+    ], className="ui-panel", style={**_PANEL, "padding": "18px 20px", "overflow": "visible", "marginTop": "18px"})
 
 
 _INVEST_TABLE_STYLE = dict(
@@ -752,7 +753,7 @@ def _holdings_table() -> html.Div:
                 {"if": {"column_id": "Day %", "filter_query": "{Day %} < 0"}, "color": theme_mod.BAD},
             ],
             **_INVEST_TABLE_STYLE),
-    ], className="dbc", style={**_PANEL, "padding": "18px 20px", "overflow": "visible"})
+    ], className="dbc ui-panel", style={**_PANEL, "padding": "18px 20px", "overflow": "visible"})
 
 
 def _flows_table() -> html.Div:
@@ -778,7 +779,7 @@ def _flows_table() -> html.Div:
                 {"if": {"column_id": "Amount", "filter_query": "{Amount} < 0"}, "color": theme_mod.BAD},
             ],
             **_INVEST_TABLE_STYLE),
-    ], className="dbc", style={**_PANEL, "padding": "18px 20px", "overflow": "visible"})
+    ], className="dbc ui-panel", style={**_PANEL, "padding": "18px 20px", "overflow": "visible"})
 
 
 def _investments_content() -> html.Div:
@@ -818,7 +819,7 @@ def _investments_content() -> html.Div:
                    "Return on cost, by contrast, comes straight from the broker and is exact.",
                    style={"opacity": "0.55", "fontSize": "11.5px", "marginTop": "12px",
                           "marginBottom": "0", "lineHeight": "1.6"}),
-        ], className="dbc", style={**_PANEL, "padding": "18px 20px", "overflow": "visible"}),
+        ], className="dbc ui-panel", style={**_PANEL, "padding": "18px 20px", "overflow": "visible"}),
         _flows_table(),
     ])
 
@@ -857,29 +858,30 @@ def build_layout(portfolio) -> dbc.Container:
         html.Div([
             html.P("Year:", style={"marginBottom": "5px", "fontWeight": "bold"}),
             dcc.Dropdown(id="year", clearable=False, value=str(datetime.today().year), searchable=True),
-        ], className="dbc", style={"width": "15%", "padding": 15, "textAlign": "center", "display": "inline-block"}),
+        ], className="dbc", style={"flex": "0 0 auto", "width": "170px", "padding": "10px 14px", "textAlign": "center"}),
         html.Div([
             html.P("Month:", style={"marginBottom": "5px", "fontWeight": "bold"}),
             dcc.Dropdown(id="month", clearable=False, value="All", searchable=True, placeholder="Choose month..."),
-        ], className="dbc", style={"width": "15%", "padding": 15, "textAlign": "center", "display": "inline-block"}),
+        ], className="dbc", style={"flex": "0 0 auto", "width": "170px", "padding": "10px 14px", "textAlign": "center"}),
         html.Div([daq.BooleanSwitch(on=True, label="Categorize", id="catogarized_switch", color="#9b59b6")],
-                 className="dbc", style={"width": "15%", "padding": 15, "textAlign": "center"}),
+                 className="dbc", style={"flex": "0 0 auto", "width": "170px", "padding": "10px 14px", "textAlign": "center"}),
         html.Div([daq.BooleanSwitch(on=True, label="Ignore Filters", id="ignore_switch", color="#e74c3c")],
-                 className="dbc", style={"width": "15%", "padding": 15, "textAlign": "center", "display": "inline-block"}),
+                 className="dbc", style={"flex": "0 0 auto", "width": "170px", "padding": "10px 14px", "textAlign": "center"}),
         html.Div([
             dbc.Button([html.I(className="fa fa-rotate-right me-1"), " Fetch"], id="fetch_data", n_clicks=0, color="primary", style=_BTN),
             dbc.Button([html.I(className="fa fa-plus me-1"), " Add"], id="add_data_button", n_clicks=0, color="success", style=_BTN),
             dbc.Button([html.I(className="fa fa-ban me-1"), " Ignore"], id="ignore_data_button", n_clicks=0, color="danger", style=_BTN),
             dbc.Button([html.I(className="fa fa-right-left me-1"), " Transfers"], id="find_transfers_button", n_clicks=0, color="info", style=_BTN),
-            dbc.Button([html.I(className="fa fa-eye me-1"), " Ignored"], id="view_ignored_button", n_clicks=0, color="secondary", style={**_BTN, "marginRight": "0"}),
+            dbc.Button([html.I(className="fa fa-eye me-1"), " Ignored"], id="view_ignored_button", n_clicks=0, color="secondary", style=_BTN),
             dcc.Loading(id="loading", children=[html.Div([html.Div(id="loading-fetchData")])], type="dot", color="#3498db"),
             html.Span(id="transfer_feedback", style={"fontSize": "12px", "color": "#27ae60", "marginLeft": "6px", "minWidth": "0"}),
             html.Div(id="ignore_changed", style={"display": "none"}),
-        ], className="dbc", style={"width": "40%", "padding": 15, "textAlign": "center", "display": "flex", "alignItems": "center", "gap": "6px", "flexWrap": "wrap"}),
+        ], className="dbc ui-actions", style={"flex": "1 1 0", "width": "auto", "minWidth": "320px", "padding": "10px 14px", "display": "flex", "alignItems": "center", "justifyContent": "flex-end", "gap": "8px", "flexWrap": "wrap"}),
     ], id="spending-controls", style={
         "backgroundColor": "rgba(255,255,255,0.04)", "border": "1px solid rgba(255,255,255,0.09)",
         "backdropFilter": "blur(8px)", "padding": "6px 12px", "borderRadius": "14px",
-        "marginBottom": "14px", "display": "flex", "alignItems": "center", "flexWrap": "wrap"})
+        "marginBottom": "14px", "display": "flex", "alignItems": "center", "flexWrap": "wrap",
+        "marginLeft": "0", "marginRight": "0"}, className="ui-controls")
 
     dashboard_content = [
         html.Div(id="kpi-cards"),
@@ -937,7 +939,7 @@ def build_layout(portfolio) -> dbc.Container:
                 style_data_conditional=[{"if": {"column_id": "Value"}, "textAlign": "right",
                                          "fontVariantNumeric": "tabular-nums", "fontWeight": "600"}],
             ),
-        ], className="dbc", style={**_PANEL, "padding": "18px 20px", "overflow": "visible"}),
+        ], className="dbc ui-panel", style={**_PANEL, "padding": "18px 20px", "overflow": "visible"}),
     ]
 
     root = [

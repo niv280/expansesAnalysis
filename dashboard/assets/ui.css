@@ -1,0 +1,105 @@
+/* Interface polish: motion and interaction states only. Colours stay in theme.py
+   and the Bootstrap theme, so this file works unchanged in light and dark mode.
+   Charts are not animated from here: Chart.js and Plotly animate their own marks. */
+
+:root {
+  --ui-ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --ui-fast: 140ms;
+  --ui-med: 260ms;
+}
+
+/* --- page ---------------------------------------------------------------- */
+html { scroll-behavior: smooth; }
+body { transition: background-color var(--ui-med) ease, color var(--ui-med) ease; }
+
+/* --- entrance: tiles and panels rise a few pixels as they appear ---------- */
+@keyframes ui-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.kpi-tile { animation: ui-rise var(--ui-med) var(--ui-ease) both; }
+.row > .col:nth-child(2) > .kpi-tile, .row > [class*="col"]:nth-child(2) > .kpi-tile { animation-delay: 30ms; }
+.row > [class*="col"]:nth-child(3) > .kpi-tile { animation-delay: 60ms; }
+.row > [class*="col"]:nth-child(4) > .kpi-tile { animation-delay: 90ms; }
+.row > [class*="col"]:nth-child(5) > .kpi-tile { animation-delay: 120ms; }
+.row > [class*="col"]:nth-child(6) > .kpi-tile { animation-delay: 150ms; }
+.row > [class*="col"]:nth-child(n+7) > .kpi-tile { animation-delay: 180ms; }
+
+/* Panels fade in once, when they first scroll into view (class set by ui.js). */
+.ui-panel.ui-reveal { opacity: 0; transform: translateY(12px); }
+.ui-panel.ui-reveal.is-in {
+  opacity: 1; transform: none;
+  transition: opacity 420ms var(--ui-ease), transform 420ms var(--ui-ease), box-shadow var(--ui-med) ease;
+}
+
+/* --- KPI tiles -------------------------------------------------------------- */
+.kpi-tile { transition: transform var(--ui-fast) var(--ui-ease), box-shadow var(--ui-med) ease; }
+.kpi-tile:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22) !important; }
+
+/* --- panels ----------------------------------------------------------------- */
+.ui-panel { transition: box-shadow var(--ui-med) ease; }
+.ui-panel:hover { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16) !important; }
+
+/* --- buttons ---------------------------------------------------------------- */
+.btn {
+  transition: transform var(--ui-fast) var(--ui-ease), box-shadow var(--ui-fast) ease,
+              filter var(--ui-fast) ease, opacity var(--ui-fast) ease;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28) !important; }
+.btn:active:not(:disabled) { transform: translateY(0) scale(0.97); filter: brightness(0.96); }
+.btn:focus-visible { outline: 2px solid #3987e5; outline-offset: 2px; }
+.btn .fa { transition: transform var(--ui-med) var(--ui-ease); }
+.btn:hover .fa-rotate-right, .btn:hover .fa-rotate-left { transform: rotate(90deg); }
+
+/* A Fetch takes minutes: show that it is running and block a second click. */
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+#fetch_data.is-busy { pointer-events: none; opacity: 0.75; }
+#fetch_data.is-busy .fa { animation: ui-spin 0.9s linear infinite; }
+#fetch_data.is-busy::after { content: "ing…"; }
+
+/* --- control bar ------------------------------------------------------------ */
+.ui-controls { row-gap: 2px; }
+.ui-controls .Select-control, .ui-controls .Select { transition: box-shadow var(--ui-fast) ease, border-color var(--ui-fast) ease; }
+.ui-controls .Select.is-focused > .Select-control { box-shadow: 0 0 0 2px rgba(57, 135, 229, 0.35); }
+@media (max-width: 1100px) { .ui-actions { justify-content: flex-start !important; } }
+
+/* --- tabs ------------------------------------------------------------------- */
+.nav-tabs .nav-link {
+  position: relative; border-radius: 10px 10px 0 0;
+  transition: color var(--ui-fast) ease, background-color var(--ui-fast) ease;
+}
+.nav-tabs .nav-link::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px;
+  background: #3987e5; border-radius: 2px;
+  transform: scaleX(0); transition: transform var(--ui-med) var(--ui-ease);
+}
+.nav-tabs .nav-link:hover::after { transform: scaleX(0.45); }
+.nav-tabs .nav-link.active::after { transform: scaleX(1); }
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+.tab-content > .tab-pane.active { animation: ui-fade var(--ui-med) ease both; }
+
+/* --- modals ----------------------------------------------------------------- */
+.modal.fade .modal-dialog { transform: translateY(14px) scale(0.98); transition: transform var(--ui-med) var(--ui-ease); }
+.modal.show .modal-dialog { transform: none; }
+.modal-content { border-radius: 16px; overflow: hidden; }
+.modal-backdrop.show { backdrop-filter: blur(2px); }
+
+/* --- tables ----------------------------------------------------------------- */
+.table-hover > tbody > tr { transition: background-color var(--ui-fast) ease; }
+.dash-spreadsheet tr:hover td { filter: brightness(1.08); }
+
+/* --- theme switch ----------------------------------------------------------- */
+.form-switch .form-check-input { transition: background-position var(--ui-med) var(--ui-ease), background-color var(--ui-med) ease, border-color var(--ui-med) ease; }
+
+/* --- scrollbars ------------------------------------------------------------- */
+* { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.45) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.4); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.65); background-clip: padding-box; }
+
+/* --- people who ask for less motion get none ---------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+  .ui-panel.ui-reveal { opacity: 1; transform: none; }
+}
