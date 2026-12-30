@@ -31,3 +31,6 @@ tools/*.md
 
 # Built browser version (tools/build_web.py); published by CI, not committed.
 /site/
+
+# Personal system overview page (names local folders); published privately, not part of the repo.
+/docs/how-it-works.html

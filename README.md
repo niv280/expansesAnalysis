@@ -8,14 +8,40 @@ lets you **categorise** spending with your own manually-defined categories, and
 
 ---
 
+## Two ways to use it
+
+| | Desktop dashboard | Browser dashboard |
+|---|---|---|
+| Where it runs | On your computer, at `http://127.0.0.1:8050` | In a browser tab, from GitHub Pages — any device, your computer can be off |
+| Fetch from the banks | ✅ | — (needs the desktop) |
+| View, filter, categorise, comment, ignore, add entries | ✅ | ✅ |
+| Investments and Net Value tabs | ✅ | ✅ (live prices are refreshed on the desktop) |
+| Where the data lives | A `data/` folder (local, or linked into OneDrive) | The same folder, in your personal OneDrive |
+| Cost | Free | Free |
+
+Start with the desktop dashboard: it is the only part that can scrape, and it works
+on its own. The browser dashboard is an optional second step that shows the same
+data from anywhere.
+
+```
+            Fetch (desktop only)                      sign-in with Microsoft
+ banks ───────────────────────▶  desktop dashboard          browser dashboard
+ cards                                  │  ▲                    │  ▲
+                                        ▼  │                    ▼  │
+                              OneDrive/Apps/<your app>/data  (CSV + JSON files)
+```
+
 ## Features
 
-- **Scrape** bank + credit-card accounts (Leumi, Beinleumi, Max, Visa Cal, …) with one **Fetch** button — incremental, so re-fetching only pulls new transactions. Each fetch re-reads the last few days (duplicates are skipped) and replaces stored *pending* rows with the provider's current list, so a charge is never counted next to its own settled version.
+- **Scrape** bank + credit-card accounts (Leumi, Beinleumi, Max, Visa Cal, American Express, …) with one **Fetch** button — incremental, so re-fetching only pulls new transactions. Each fetch re-reads the last few days (duplicates are skipped) and replaces stored *pending* rows with the provider's current list, so a charge is never counted next to its own settled version.
+- **Fetch summary** — a pop-up after every Fetch lists, per login, what was found, what was new and what failed (including "blocked by the provider's bot protection").
 - **Manual categorisation** — click any slice to assign a category; rules are stored in `data/categories.json`.
 - KPI cards, income-vs-expense trend, category breakdown, per-account spending, top expenses, and a summary table.
-- **Ignore rules** to hide internal transfers / noise (by category or by individual transaction).
+- **Ignore rules** to hide internal transfers / noise (by category or by individual transaction); credit-card settlement lines on the bank side are removed automatically.
 - **Add** manual transactions (rent, cash, …).
 - **Investments tab** — drag in your broker exports to track the portfolio: allocation, profit/loss, dividends, cash flows and XIRR (see below).
+- **Net Value tab** — charts a hand-kept net-worth workbook.
+- **Browser version** — the same app on GitHub Pages, reading your data from your own OneDrive (see below).
 - Dark / light theme.
 
 ## Project layout
@@ -23,8 +49,8 @@ lets you **categorise** spending with your own manually-defined categories, and
 ```
 transactions/
 ├── app.py                 # entry point:  python3 app.py
-├── requirements.txt       # Python deps (6 libraries)
-├── data/                  # CSV source of truth + categories.json + ignore_data.json
+├── requirements.txt       # Python deps
+├── data/                  # CSV source of truth + categories.json + ignore_data.json (git-ignored; may be a link into OneDrive)
 ├── dashboard/             # the Dash application (Python package)
 │   ├── config.py          #   paths, constants, behaviour flags
 │   ├── loader.py          #   load CSVs -> clean expense/income frames
@@ -38,54 +64,289 @@ transactions/
 │   ├── scraper.py         #   Fetch orchestration -> Node scraper
 │   ├── investments.py     #   broker-export parsing, storage + investment metrics
 │   ├── invest_charts.py   #   Plotly figures for the Investments tab
+│   ├── networth.py        #   Net Value tab: reads the net-worth workbook
 │   ├── quotes.py          #   optional live market data (Yahoo Finance)
-│   └── state.py           #   reloadable app state
+│   ├── state.py           #   reloadable app state
+│   └── assets/            #   ui.css / ui.js (themes, motion), logo
 ├── src/                   # Node.js scraper (israeli-bank-scrapers + puppeteer)
 │   ├── index.js
 │   ├── scrape/scrapeWrapper.js      #   logs in, one account at a time
 │   └── scrape/mergeTransactions.js  #   merges a fetch into the CSV (duplicates, pending rows)
-└── tools/                 # data validation / comparison / backfill scripts
+├── scripts/
+│   ├── apply-cal-login-fix.cjs      #   re-applies a Visa Cal login fix to the scraper library
+│   └── config-vault.mjs             #   encrypts / decrypts / edits the bank-login config
+├── web/                   # browser version: sign-in page, OneDrive access, in-tab Python start-up
+├── .github/workflows/pages.yml      # builds and publishes the browser version
+└── tools/                 # build_web.py, web_dev_server.py, data validation and offline checks
 ```
 
-## Getting started
+# Setup guide
 
-### Prerequisites
-- Python 3.9+
-- Node.js 20+ (for the scraper) — `npm install` once to fetch its dependencies.
-- Google Chrome / Chromium (puppeteer uses it to scrape).
+## Reproduce the full setup in one pass
 
-### Install
+This is the setup the project is actually run with: the code in your own GitHub
+repository, the data and encrypted logins in your personal OneDrive, the desktop
+dashboard for Fetch, and the browser dashboard on GitHub Pages. The checklist below
+is the short version; each step links to the part that explains it.
+
+You need your **own copy of the repository** (a fork), not just a clone of this one:
+GitHub Pages publishes from your repository, and the sign-in must use your own
+Microsoft app registration.
+
+| # | Step | Where | Details |
+|---|---|---|---|
+| 1 | Fork this repository on GitHub, then clone your fork | GitHub, terminal | Part 1, step 2 |
+| 2 | `pip install -r requirements.txt` and `npm install` | terminal | Part 1, step 2 |
+| 3 | Copy `.config.example.json` to `.config.json` and add your logins | editor | Part 1, step 3 |
+| 4 | `python3 app.py`, open `http://127.0.0.1:8050`, press **Fetch** | terminal, browser | Part 1, step 4 |
+| 5 | Encrypt the logins into OneDrive and delete the plain file | terminal | Part 2, step 2 |
+| 6 | Register a Microsoft app (personal accounts, single-page application, redirect `https://<you>.github.io/<your-fork>/`) | entra.microsoft.com | Part 3, step 2 |
+| 7 | Put the client id in `web/settings.js`, commit and push | editor, terminal | Part 3, step 3 |
+| 8 | Repository **Settings → Pages → Source: GitHub Actions**, then re-run the publish run | GitHub | Part 3, step 4 |
+| 9 | Open `https://<you>.github.io/<your-fork>/` and sign in once | browser | Part 3, step 5 |
+| 10 | Move `data` into `OneDrive/Apps/Finance Dashboard/data` and link it back | terminal | Part 3, step 6 |
+| 11 | Reload the page: the dashboard loads from your OneDrive | browser | — |
+
+If you follow this path you can skip Part 2, step 1: the data folder goes straight
+into the app folder in step 10 instead of being moved twice.
+
+The whole thing as commands, after the fork exists (replace the `<...>` parts; under
+WSL `<OneDrive>` is `/mnt/c/Users/<you>/OneDrive`):
+
 ```bash
-pip install -r requirements.txt      # Python dashboard
-npm install                          # Node scraper
+git clone https://github.com/<you>/<your-fork>.git && cd <your-fork>
+pip install -r requirements.txt && npm install
+cp .config.example.json .config.json          # then edit it: add your logins
+python3 app.py                                # open http://127.0.0.1:8050, press Fetch, then stop it (Ctrl+C)
+
+# logins: encrypted, in OneDrive, outside the folder the browser app can read
+node scripts/config-vault.mjs init            # save ~/.config/finance-dashboard/vault.key in your password manager
+mkdir -p "<OneDrive>/FinanceDashboard"
+node scripts/config-vault.mjs encrypt .config.json "<OneDrive>/FinanceDashboard/.config.vault.json"
+ln -s "<OneDrive>/FinanceDashboard/.config.vault.json" .config.vault.json
+node scripts/config-vault.mjs keys .config.vault.json && rm .config.json
+
+# browser version: after registering the app, set clientId in web/settings.js
+git commit -am "Use my app registration" && git push
+# ...enable Pages (Source: GitHub Actions), re-run the publish run, sign in once on the page...
+
+# data: into the app folder that the first sign-in created
+mv data "<OneDrive>/Apps/Finance Dashboard/data"
+ln -s "<OneDrive>/Apps/Finance Dashboard/data" data
+python3 app.py
 ```
 
-### Configure your accounts
-Copy the example config and fill in your credentials:
+What ends up where:
+
+| Thing | Location | In git? |
+|---|---|---|
+| Code, including `web/settings.js` with your client id | Your GitHub repository | Yes |
+| Transactions, categories, rules | `OneDrive/Apps/Finance Dashboard/data` (linked as `data`) | No |
+| Encrypted logins | `OneDrive/FinanceDashboard/.config.vault.json` (linked as `.config.vault.json`) | No |
+| Key for the logins | `~/.config/finance-dashboard/vault.key` on your computer | No |
+
+On a second computer, clone your fork, install, recreate the two links, and copy the
+key file across; no data needs to be copied by hand.
+
+## Part 1 — Desktop dashboard (required)
+
+Works on Linux, macOS, and Windows through WSL.
+
+### 1. Prerequisites
+- Python 3.9+
+- Node.js 20+
+- Google Chrome / Chromium (the scraper drives a real browser). `npm install` downloads one
+  under `~/.cache/puppeteer/` if you have none.
+
+### 2. Get the code and install
+```bash
+git clone https://github.com/<you>/<your-fork>.git && cd <your-fork>
+```
+```bash
+pip install -r requirements.txt
+```
+```bash
+npm install
+```
+Always use plain `npm install`. It also re-applies a small login fix for Visa Cal;
+`npm install <package>` or `npm update` skip that step (Fetch re-applies it anyway).
+
+### 3. Add your bank and card logins
 ```bash
 cp .config.example.json .config.json
 ```
-`.config.json` holds bank/credit-card credentials and is **git-ignored**. Set
-`options.executablePath` to your Chrome binary if scraping can't find it. Each
-`companyId` must be an `israeli-bank-scrapers` id (`leumi`, `beinleumi`, `visaCal`,
-`max`, `hapoalim`, `isracard`, …) — the full list and the per-provider credential
-fields are in the `_comment` block of `.config.example.json`.
+Edit `.config.json`:
 
-The **Net Value** tab reads a hand-kept net-worth workbook; point `NETWORTH_FILE`
-at your own copy (the default is a machine-specific OneDrive path). The other
-`NETWORTH_*` knobs (start date, quote cache TTL, NVDA history range, split unit
-factor) are documented in `dashboard/config.py`.
+- One entry per login under `credentials`. `companyId` must be an
+  `israeli-bank-scrapers` id (`leumi`, `beinleumi`, `visaCal`, `max`, `hapoalim`,
+  `isracard`, `amex`, …); the full list is in the `_comment` block of the example file.
+- Most providers take `username` + `password`. Some use other fields — for example
+  American Express and Isracard take `id`, `card6Digits` and `password` (create a
+  permanent password on the provider's site; a one-time SMS code cannot be used).
+- **Every entry needs a `username`**, even when the provider does not log in with one:
+  it names the data file (`transactions_<companyId>_<username>_<account>.csv`). Use a
+  short label of letters and digits, **without underscores**.
+- `options.startDate` is how far back the first Fetch of a new account goes.
+- `options.executablePath` is the Chrome binary, e.g.
+  `~/.cache/puppeteer/chrome/linux-<version>/chrome-linux64/chrome`.
 
-> ⚠️ Credentials are stored in plaintext on your machine. Keep the file private
-> and never commit it. See "Security" below.
+`.config.json` holds passwords in plain text and is git-ignored. Part 2 shows how to
+keep it encrypted instead.
 
-### Run
+### 4. Run it
 ```bash
 python3 app.py
 ```
-Then open <http://127.0.0.1:8050> and press **Fetch** to scrape new transactions.
+Open <http://127.0.0.1:8050> and press **Fetch**. The first Fetch pulls the full
+history from `startDate` and can take several minutes; a pop-up then reports each
+login. Later fetches continue from a week before the last stored transaction.
 
-Environment overrides: `DASH_HOST`, `DASH_PORT`, `DASH_DEBUG=1`.
+If a login fails, read the pop-up before retrying — repeated failed logins can lock
+an account. "Blocked by the provider's bot protection" means the provider refused
+the automated browser; retrying immediately does not help.
+
+Environment overrides: `DASH_HOST`, `DASH_PORT`, `DASH_DEBUG=1`. The app does not
+reload on code changes: restart it after editing Python files.
+
+### 5. Start categorising
+Click a slice of the expense donut, pick a category for a row in the pop-up, and
+choose whether it applies to every transaction with that description or only to
+that one. See "How categorisation works" below.
+
+### 6. Optional: Net Value tab
+The tab reads a hand-kept net-worth workbook. Point `NETWORTH_FILE` at your copy:
+```bash
+NETWORTH_FILE=/path/to/Finance_summary.xlsx python3 app.py
+```
+The other `NETWORTH_*` settings are documented in `dashboard/config.py`.
+
+## Part 2 — Keep the data and logins in OneDrive (optional, needed for Part 3)
+
+This gives you an off-machine copy with version history, and it is what the browser
+dashboard reads. Use a **personal** OneDrive, not a work or school one.
+
+### 1. Move the data folder and link it back
+With the dashboard stopped (`<OneDrive>` is your synced OneDrive folder, e.g.
+`/mnt/c/Users/<you>/OneDrive` under WSL):
+```bash
+mv data "<OneDrive>/FinanceDashboard-data"
+```
+```bash
+ln -s "<OneDrive>/FinanceDashboard-data" data
+```
+In Windows Explorer, right-click that folder → **Always keep on this device**, so the
+files are never cloud-only placeholders. If you plan to do Part 3, you will move this
+folder once more, into the folder the browser app is allowed to read.
+
+### 2. Encrypt the logins
+```bash
+node scripts/config-vault.mjs init
+```
+creates a key at `~/.config/finance-dashboard/vault.key`. **Save a copy of that key in
+your password manager**: without it the encrypted file cannot be opened.
+```bash
+mkdir -p "<OneDrive>/FinanceDashboard"
+```
+```bash
+node scripts/config-vault.mjs encrypt .config.json "<OneDrive>/FinanceDashboard/.config.vault.json"
+```
+```bash
+ln -s "<OneDrive>/FinanceDashboard/.config.vault.json" .config.vault.json
+```
+Check that it reads back (prints field names only, never values), then delete the
+plain file:
+```bash
+node scripts/config-vault.mjs keys .config.vault.json
+```
+```bash
+rm .config.json
+```
+Fetch now uses the encrypted file. To change a login later:
+```bash
+node scripts/config-vault.mjs edit .config.vault.json
+```
+It decrypts to memory-backed temporary storage, opens `$EDITOR` (nano by default) and
+re-encrypts when you save.
+
+Keep the encrypted file **outside** the folder you will share with the browser app in
+Part 3, so that app cannot reach it at all.
+
+## Part 3 — Browser dashboard on GitHub Pages (optional)
+
+The page on GitHub Pages contains only code. After you sign in with your personal
+Microsoft account it downloads your data folder from OneDrive into the browser tab,
+runs the same Python app there, and saves your edits back to OneDrive. Nothing is
+sent to GitHub. It can only touch one OneDrive folder of its own, `Apps/<app name>/`.
+
+### 1. Fork the repository
+The site is published from your own repository, at
+`https://<you>.github.io/<your-fork>/`. The repository can be public: it holds no data.
+
+### 2. Register the app with Microsoft (free)
+At <https://entra.microsoft.com> → **App registrations** → **New registration**:
+
+- **Name:** `Finance Dashboard` — this becomes the OneDrive folder name.
+- **Supported account types:** *Personal Microsoft accounts only*.
+- **Redirect URI:** platform **Single-page application**, value
+  `https://<you>.github.io/<your-fork>/` (with the trailing slash).
+- No client secret and no extra API permissions are needed.
+
+Copy the **Application (client) ID**. If Microsoft asks you to create a free Azure
+account first, registering an app does not incur charges.
+
+### 3. Put your client id in the code
+In `web/settings.js` replace the value of `clientId` with yours (it is an identifier,
+not a secret), then commit and push:
+```bash
+git commit -am "Use my app registration" && git push
+```
+
+### 4. Turn on GitHub Pages
+In **your repository** (not your account settings): **Settings → Pages → Build and
+deployment → Source: GitHub Actions**. Leave "Custom domain" empty. Then open the
+**Actions** tab and re-run the "Publish browser dashboard" run if it failed before
+Pages was enabled. Every later push that touches the dashboard republishes the site.
+
+### 5. Sign in once
+Open `https://<you>.github.io/<your-fork>/`, click **Sign in with Microsoft** and
+approve the request. The page will say the data folder was not found — expected: the
+sign-in has just created `Apps/Finance Dashboard/` in your OneDrive.
+
+### 6. Move the data into the app folder
+With the desktop dashboard stopped, after OneDrive has synced the new folder:
+```bash
+mv "<OneDrive>/FinanceDashboard-data" "<OneDrive>/Apps/Finance Dashboard/data"
+```
+```bash
+ln -sfn "<OneDrive>/Apps/Finance Dashboard/data" data
+```
+Mark `Apps/Finance Dashboard` as **Always keep on this device**, start the desktop
+dashboard again, wait for OneDrive to finish uploading, and reload the page. It takes
+about 15–20 seconds to start.
+
+### Using both
+- After a Fetch on the desktop, reload the browser page: it reads the data once at start-up.
+- Edits in the browser are saved to OneDrive within a second ("Saved to OneDrive ✓").
+  Restart or reload the desktop dashboard to see them there.
+- If a file changed in OneDrive after the page loaded, the page does not overwrite it;
+  it asks you to reload instead.
+- **Fetch** and **Refresh live prices** only work on the desktop.
+
+More detail on the browser version, and how to try it locally against a copy of your
+data, is in [`web/README.md`](web/README.md).
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| Fetch pop-up: "needs a username without underscores" | Add or fix `username` in that login's entry |
+| A login is "blocked by the provider's bot protection" | Do not retry in a loop; try later, and check for a newer `israeli-bank-scrapers` release |
+| Visa Cal login fails after changing npm packages | Run `npm install` (plain) or `node scripts/apply-cal-login-fix.cjs` |
+| "Could not open the encrypted login config" | The key file is missing or does not match; restore `~/.config/finance-dashboard/vault.key` |
+| Browser page: "OneDrive folder … was not found" | Finish Part 3 step 6 and wait for OneDrive to upload |
+| Browser page: "These files changed elsewhere" | Reload the page; your last edit was not saved |
+| Microsoft sign-in error about the redirect URI | The URI in the app registration must equal the page address exactly, including the trailing slash, and be of type *Single-page application* |
+| Publish run fails at "deploy" | Pages source is not set to **GitHub Actions** in the repository settings |
 
 ## How categorisation works
 
@@ -236,16 +497,25 @@ python3 tools/check_pending.py     # pending-row handling, fetch planning, Fetch
 
 ## Security
 
-- `.config.json` (credentials) and `data/` — including everything you upload to
-  the Investments tab — are git-ignored. So are every other `.config.*` file,
-  editor swap files (`*.swp`/`*.swo`), any `*.csv`, and the local-only `legacy/`
-  and `tools/*.md` notes. Only the placeholder `.config.example.json` is tracked;
-  this repository is public, so never commit a real config or exported data.
-- Passwords are stored **in plaintext** — this is a local, single-user tool.
-  Consider filesystem encryption or an OS keychain if you need stronger
-  protection.
-- Each **Fetch** hands the Node scraper a one-off copy of the config (the
-  credentials plus the planned per-account start dates). That copy is written
-  to a private temp file (mode 0600, system temp dir), never into the project
-  tree, and is deleted as soon as the scrape finishes.
+- **Nothing private is in the repository.** `data/` (including everything uploaded to
+  the Investments tab), every `.config.*` file, editor swap files, any `*.csv`, the
+  built `site/` folder and local-only notes are git-ignored. Only the placeholder
+  `.config.example.json` is tracked. The repository can be public; never commit a
+  real config or exported data.
+- **Logins.** `.config.json` stores passwords in plain text. Prefer the encrypted
+  vault from Part 2 (AES-256-GCM; a wrong key or a modified file fails loudly). The
+  key lives only on your machine.
+- **During a Fetch** the Node scraper gets a one-off copy of the config in a private
+  temp file (mode 0600, system temp dir), deleted as soon as the scrape finishes.
+  Passwords, ids and provider error pages are removed from the log.
+- **Browser version.** The published site is code only. Sign-in uses the OAuth
+  authorization-code flow with PKCE directly against Microsoft, with no client secret
+  and no third-party sign-in library. The permission requested is
+  `Files.ReadWrite.AppFolder`, which limits the page to its own OneDrive folder; it
+  cannot see the rest of your OneDrive. Tokens are kept in the tab's session storage
+  and are gone when the tab closes. Anyone else opening the page gets a sign-in
+  screen and nothing more.
+- The page loads Python (Pyodide) and its packages from public CDNs at pinned
+  versions. That is the trust boundary of the browser version: use the desktop
+  dashboard only if you would rather not depend on it.
 - Run with `DASH_DEBUG=1` only while developing (never expose the debug server).
