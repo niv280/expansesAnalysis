@@ -32,10 +32,11 @@ INVEST_SNAPSHOT_DIR: Path = INVEST_DIR / "snapshots"     # one holdings CSV per 
 QUOTE_CACHE_FILE: Path = INVEST_DIR / "quotes.json"
 
 CONFIG_FILE: Path = PROJECT_ROOT / ".config.json"
-# Encrypted copy of the same config, kept next to the data folder (which may be a
-# link into OneDrive). Used in preference to the plain file; see scripts/config-vault.mjs.
+# Encrypted copy of the same config (may be a link into OneDrive). Used in preference
+# to the plain file; see scripts/config-vault.mjs. Keep it OUTSIDE the data folder's
+# OneDrive app folder, so the browser version's sign-in cannot reach it at all.
 CONFIG_VAULT_FILE: Path = Path(os.environ.get(
-    "FINANCE_CONFIG_VAULT", str(DATA_DIR.resolve().parent / ".config.vault.json")))
+    "FINANCE_CONFIG_VAULT", str(PROJECT_ROOT / ".config.vault.json")))
 CONFIG_VAULT_TOOL: Path = PROJECT_ROOT / "scripts" / "config-vault.mjs"
 # The per-fetch copy of the config (credentials + planned start dates) is written
 # by scraper.run_fetch to a private temp file and deleted afterwards; it is never
