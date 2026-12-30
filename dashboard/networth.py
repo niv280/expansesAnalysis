@@ -25,6 +25,8 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
+import shutil
+
 import openpyxl
 import pandas as pd
 
@@ -191,9 +193,25 @@ def _exposure(formula, nvda_pat, rate_pat) -> tuple[int, int]:
             1 if rate_pat and rate_pat.search(f) else 0)
 
 
+def _mirror_for_web(path: Path) -> None:
+    """Keep a copy of the tracker in the data folder for the browser version."""
+    mirror = config.NETWORTH_MIRROR
+    if config.WEB or path == mirror or not path.exists():
+        return
+    try:
+        if not mirror.exists() or mirror.stat().st_mtime < path.stat().st_mtime:
+            mirror.parent.mkdir(parents=True, exist_ok=True)
+            tmp = mirror.with_suffix(".tmp")
+            shutil.copy2(path, tmp)
+            tmp.replace(mirror)
+    except OSError:
+        pass  # the copy is a convenience; never let it break the Net Value tab
+
+
 def load_networth(path: Path = config.NETWORTH_FILE) -> NetWorth:
     """Parse Sheet1 into one row per snapshot, with per-row stock formula flags."""
     path = Path(path)
+    _mirror_for_web(path)
     if not path.exists():
         return NetWorth(path=path, error=f"Net-value file not found: {path}")
     try:

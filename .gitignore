@@ -25,3 +25,9 @@ node_modules.old/
 # Local-only material that hard-codes account usernames / numbers (public repo).
 legacy/
 tools/*.md
+
+# The data folder may be a link to a synced folder (OneDrive); never commit the link.
+/data
+
+# Built browser version (tools/build_web.py); published by CI, not committed.
+/site/

@@ -1,0 +1,8 @@
+# Exact versions used by the browser build: the JavaScript bundles copied into the
+# site and the Python packages installed in the browser must come from the same release.
+dash==2.18.2
+dash-bootstrap-components==1.7.1
+dash_daq==0.6.0
+dash-loading-spinners==1.0.3
+plotly==6.0.1
+openpyxl==3.1.5

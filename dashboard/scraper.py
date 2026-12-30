@@ -199,10 +199,28 @@ def _redact(text: str, cfg: dict) -> str:
     return re.sub(r"<!(?:DOCTYPE|--\[if).*?</html>", _page, text, flags=re.S | re.I)
 
 
+def load_login_config() -> dict:
+    """The bank-login config: the encrypted vault if there is one, else ``.config.json``.
+
+    The decrypted text only ever exists in memory here; nothing is logged.
+    """
+    if config.CONFIG_VAULT_FILE.exists():
+        proc = subprocess.run(
+            ["node", str(config.CONFIG_VAULT_TOOL), "decrypt", str(config.CONFIG_VAULT_FILE)],
+            cwd=str(config.PROJECT_ROOT), capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise ValueError("Could not open the encrypted login config: "
+                             + (proc.stderr.strip().splitlines() or ["unknown error"])[-1])
+        return json.loads(proc.stdout)
+    if config.CONFIG_FILE.exists():
+        return json.loads(config.CONFIG_FILE.read_text(encoding="utf-8"))
+    raise ValueError(f"No login config found ({config.CONFIG_VAULT_FILE.name} or {config.CONFIG_FILE.name}).")
+
+
 def run_fetch(data_dir: Path = config.DATA_DIR) -> FetchResult:
     """Back up data, plan start dates, run the Node scraper."""
     started = datetime.now()
-    cfg = json.loads(config.CONFIG_FILE.read_text(encoding="utf-8"))
+    cfg = load_login_config()
 
     plan = _plan_start_dates(cfg, _fetch_anchors(data_dir))
 

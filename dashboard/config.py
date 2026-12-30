@@ -14,6 +14,9 @@ from pathlib import Path
 # config.py lives in <root>/dashboard/, so the project root is two levels up.
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 
+# True when the app runs inside the browser (Pyodide) instead of on this machine:
+# no bank scraping and no outgoing market-data requests there.
+WEB: bool = os.environ.get("FINANCE_WEB") == "1"
 DATA_DIR: Path = PROJECT_ROOT / "data"
 CATEGORIES_FILE: Path = DATA_DIR / "categories.json"
 IGNORE_FILE: Path = DATA_DIR / "ignore_data.json"
@@ -29,6 +32,11 @@ INVEST_SNAPSHOT_DIR: Path = INVEST_DIR / "snapshots"     # one holdings CSV per 
 QUOTE_CACHE_FILE: Path = INVEST_DIR / "quotes.json"
 
 CONFIG_FILE: Path = PROJECT_ROOT / ".config.json"
+# Encrypted copy of the same config, kept next to the data folder (which may be a
+# link into OneDrive). Used in preference to the plain file; see scripts/config-vault.mjs.
+CONFIG_VAULT_FILE: Path = Path(os.environ.get(
+    "FINANCE_CONFIG_VAULT", str(DATA_DIR.resolve().parent / ".config.vault.json")))
+CONFIG_VAULT_TOOL: Path = PROJECT_ROOT / "scripts" / "config-vault.mjs"
 # The per-fetch copy of the config (credentials + planned start dates) is written
 # by scraper.run_fetch to a private temp file and deleted afterwards; it is never
 # placed in the project tree.
@@ -87,8 +95,12 @@ DEBUG = os.environ.get("DASH_DEBUG", "0") == "1"
 
 # Net-value tracker: the hand-maintained Excel in OneDrive (Windows path seen from
 # WSL). Re-read on every open of the "Net Value" tab. Override with NETWORTH_FILE=...
+# The browser version (GitHub Pages) can only see the data folder, so the desktop
+# dashboard keeps a copy of the tracker there and the browser reads that copy.
+NETWORTH_MIRROR: Path = DATA_DIR / "networth" / "Finance_summary.xlsx"
 NETWORTH_FILE = Path(os.environ.get(
-    "NETWORTH_FILE", "/mnt/c/Users/nive/OneDrive/niv/Finance/Finance_summary.xlsx"))
+    "NETWORTH_FILE",
+    str(NETWORTH_MIRROR) if WEB else "/mnt/c/Users/nive/OneDrive/niv/Finance/Finance_summary.xlsx"))
 # The sheet's Schwab stock buckets are re-valued at a LIVE NVDA price and USD/ILS
 # rate (Yahoo, via quotes.py) instead of the two hand-typed cells at its top.
 # The sheet tracks NVDA in pre-2024-split units (its price cell is ~10x the live

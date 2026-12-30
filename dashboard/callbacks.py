@@ -726,6 +726,9 @@ def register_callbacks(app, state: AppState) -> None:
         # The scraper's per-account results (new / found / failures) are parsed into a
         # summary and shown in a pop-up, so a failed login is never silent.
         try:
+            if config.WEB:
+                raise RuntimeError("Fetch needs the home computer: banks cannot be scraped from a web page. "
+                                   "Run Fetch there; this page shows the result after a reload.")
             summary = summarize_fetch(run_fetch())
         except Exception as exc:  # config unreadable, node missing, backup failed...
             summary = failed_fetch_summary(exc)
@@ -942,6 +945,9 @@ def register_callbacks(app, state: AppState) -> None:
         portfolio = state.investments
         if portfolio.holdings.empty:
             return _status_line(False, "Import a holdings export first."), no_update, ""
+        if config.WEB:
+            return _status_line(False, "Live prices are refreshed on the home computer; "
+                                       "this page shows the last saved prices."), no_update, ""
         result = quotes.refresh(portfolio.holdings, portfolio.journal)
         return _status_line(result["ok"], result["message"]), f"quotes-{n_clicks}", ""
 
