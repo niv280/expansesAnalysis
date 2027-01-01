@@ -38,6 +38,7 @@ data from anywhere.
 - KPI cards, income-vs-expense trend, category breakdown, per-account spending, top expenses, and a summary table.
 - **Ignore rules** to hide internal transfers / noise (by category or by individual transaction); credit-card settlement lines on the bank side are removed automatically.
 - **Add** manual transactions (rent, cash, …).
+- **Month alignment** — a salary or rent that lands a day or two across a month boundary is counted in the month it belongs to, without changing the stored date (see below).
 - **Investments tab** — drag in your broker exports to track the portfolio: allocation, profit/loss, dividends, cash flows and XIRR (see below).
 - **Net Value tab** — charts a hand-kept net-worth workbook.
 - **Browser version** — the same app on GitHub Pages, reading your data from your own OneDrive (see below).
@@ -78,6 +79,7 @@ transactions/
 ├── dashboard/             # the Dash application (Python package)
 │   ├── config.py          #   paths, constants, behaviour flags
 │   ├── loader.py          #   load CSVs -> clean expense/income frames
+│   ├── alignment.py       #   month alignment: once-a-month payments across a month boundary
 │   ├── categorize.py      #   category rules + JSON store
 │   ├── filters.py         #   the single filter/categorise/ignore pipeline
 │   ├── metrics.py         #   KPI + summary calculations
@@ -401,6 +403,73 @@ Behaviour flags live in `dashboard/config.py`:
 - `FOREIGN_AS_VACATION` — treat foreign-currency spend as "Vacation" (default `True`, matches historical behaviour).
 - `SMART_MATCH` — also match descriptions by a normalised key so slight variations still categorise (default `False`).
 
+## Month alignment
+
+A monthly payment does not always land in its own month. A salary for June can
+arrive on 30 June or on 2 July; rent for February can leave on 30 January.
+Counted by date alone, one month then shows the payment twice and the month
+next to it not at all, which distorts income, spending and savings for both.
+
+The dashboard corrects this with one rule that runs over every row of every
+account. There is no list of categories or descriptions to maintain; the rule
+ends up catching recurring payments because of how they look in the data.
+
+A row is counted in the neighbouring month when all of these hold:
+
+1. **Two here, none next door.** A month holds exactly two rows with the same
+   description (income and expenses are looked at separately), and the month
+   directly before or after holds none.
+2. **Close to the boundary.** The row nearest to the empty month is within
+   5 days of it.
+3. **It is a monthly payment.** Of the 6 nearest other months, at least 4 hold
+   exactly one row with that description, and the row is of the usual size for
+   it (within 3 times the typical amount). A shop visited twice in one month
+   with no monthly history is left alone, and so is everyday spending such as
+   groceries, which appears many times a month.
+
+A payment that is late two months running is followed too: each row shifts by
+one month until the empty month is reached.
+
+### What changes and what does not
+
+- **The transaction files are never changed.** Every row keeps the date the
+  bank or card company gave it. The dashboard only counts the row under a
+  different month in the month and year filters, the charts and the averages.
+- **The details table shows the real date.** A moved row carries the comment
+  `Counted in Jul 2026 (automatic month alignment)`.
+- **What was moved is written to `data/month_alignment.json`**, rebuilt from the
+  data every time the desktop dashboard loads:
+
+  ```json
+  {
+    "rule": {"boundary_days": 5, "surrounding_months": 6, "min_regular_months": 4, "amount_factor": 3},
+    "keep_in_place": [],
+    "moved": [
+      {"account": "bank user 1234", "date": "2030-07-02", "description": "Salary",
+       "amount": 9100.0, "identifier": "17", "counted_in": "2030-06"}
+    ]
+  }
+  ```
+
+- **To stop a description from being moved**, add it to `keep_in_place` in that
+  file (for example `"keep_in_place": ["Salary"]`) and reload. That list is the
+  only part of the file that is yours to edit; the rest is overwritten.
+- The browser version applies the same rule and honours `keep_in_place`, but
+  does not write the file.
+
+### Limits
+
+- A month can only be corrected once the second payment is on file. If
+  December's salary arrives on 2 January, December shows no salary until that
+  row has been fetched.
+- A new recurring payment needs a few months of history before it qualifies.
+- Matching is on the description text. If the bank changes the wording, the
+  history starts again.
+- Where the history itself has holes (several months with no such payment),
+  the rule does not guess and leaves the rows where they are.
+
+The thresholds are the `ALIGN_*` settings in `dashboard/config.py`.
+
 ## Investments tab
 
 Unlike the spending tabs, this one is **not** scraped — you drop broker exports
@@ -534,6 +603,7 @@ Offline checks (synthetic data, no bank login):
 node tools/check_merge.mjs         # the scraper's CSV merge
 python3 tools/check_pending.py     # pending-row handling, fetch planning, Fetch summary
 python3 tools/check_autofetch.py   # automatic Fetch: schedule, pausing, status line
+python3 tools/check_alignment.py   # month alignment
 ```
 
 ## Security
