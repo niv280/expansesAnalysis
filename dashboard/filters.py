@@ -11,6 +11,7 @@ from datetime import datetime
 import pandas as pd
 
 from . import config
+from .alignment import month_dates
 from .categorize import Store, categorize, tx_key
 
 
@@ -31,22 +32,22 @@ def default_year(portfolio) -> str:
             if frame.empty:
                 continue
             settled = frame["status"].astype(str).str.lower() != "pending" if "status" in frame.columns else True
-            if ((frame["datetime"].dt.year == int(current)) & (frame["datetime"] <= now) & settled).any():
+            if ((month_dates(frame).dt.year == int(current)) & (frame["datetime"] <= now) & settled).any():
                 return current
     earlier = [y for y in years if y < current]
     return max(earlier) if earlier else max(years)
 
 
 def filter_period(df: pd.DataFrame, year, month) -> pd.DataFrame:
-    """Filter by year and/or month using the parsed ``datetime`` column."""
+    """Filter by year and/or month, on the month each row is counted in."""
     year, month = year or "All", month or "All"      # an empty selection means "no filter"
     if df.empty or (year == "All" and month == "All"):
         return df
     mask = pd.Series(True, index=df.index)
     if year != "All":
-        mask &= df["datetime"].dt.year == int(year)
+        mask &= month_dates(df).dt.year == int(year)
     if month != "All":
-        mask &= df["datetime"].dt.month == int(month)
+        mask &= month_dates(df).dt.month == int(month)
     return df[mask]
 
 

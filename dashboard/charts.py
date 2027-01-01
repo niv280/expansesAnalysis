@@ -12,6 +12,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from .alignment import month_dates
+
 CURRENCY = "₪"
 FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 
@@ -55,7 +57,7 @@ def _monthly_totals(df):
     if df.empty:
         return pd.DataFrame({"month": [], "chargedAmount": []})
     tmp = df.copy()
-    tmp["month"] = tmp["datetime"].dt.to_period("M").astype(str)
+    tmp["month"] = month_dates(tmp).dt.to_period("M").astype(str)
     return tmp.groupby("month")["chargedAmount"].sum().reset_index()
 
 
@@ -146,7 +148,7 @@ def category_breakdown(expenses, theme, color_map, max_series=8):
     if expenses.empty:
         return empty_figure(theme)
     df = expenses.copy()
-    df["month"] = df["datetime"].dt.to_period("M").astype(str)
+    df["month"] = month_dates(df).dt.to_period("M").astype(str)
     months = sorted(df["month"].unique())
     pivot = df.pivot_table(index="month", columns="label", values="chargedAmount",
                            aggfunc="sum", fill_value=0)

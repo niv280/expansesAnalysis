@@ -88,6 +88,16 @@ CARD_ISSUER_SETTLEMENT_PATTERN = "אמריקן אקספרס|אמריקן אקס�
 # so the line is left out of both income and expenses in the combined view.
 BALANCE_MOVE_PATTERN = "ניוד יתרות"
 
+# --- Month alignment (dashboard/alignment.py) -----------------------------------
+# A once-a-month payment that lands just across a month boundary is counted in
+# the month it belongs to. The real dates stay in the transaction files; what
+# was moved is recorded in this file.
+MONTH_ALIGNMENT_FILE: Path = DATA_DIR / "month_alignment.json"
+ALIGN_BOUNDARY_DAYS = 5          # the row lies within this many days of the empty month
+ALIGN_SURROUNDING_MONTHS = 6     # nearest other months looked at...
+ALIGN_MIN_REGULAR_MONTHS = 4     # ...of which this many must hold exactly one such row
+ALIGN_AMOUNT_FACTOR = 3          # the row is within this factor of the payment's usual amount
+
 # A card/account name is treated as a *bank* account (as opposed to a credit
 # card) when it contains none of these provider keywords.
 CREDIT_CARD_PROVIDERS = ("max", "visa", "mastercard", "amex", "cal")

@@ -13,6 +13,7 @@ from datetime import datetime
 import pandas as pd
 
 from . import config
+from .alignment import month_dates
 
 VACATION_LABEL = "Vacation"
 
@@ -145,7 +146,7 @@ def calculate_metrics(expenses: pd.DataFrame, income: pd.DataFrame, month) -> di
     metrics: dict = {}
 
     if month == "All":
-        total_months = expenses["datetime"].dt.to_period("M").nunique() if not expenses.empty else 1
+        total_months = month_dates(expenses).dt.to_period("M").nunique() if not expenses.empty else 1
     else:
         total_months = 1
     total_months = max(total_months, 1)

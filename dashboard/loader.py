@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config
+from . import alignment, config
 
 # Columns produced by the scraper (order matters for readability only).
 STANDARD_COLUMNS = [
@@ -61,6 +61,7 @@ def _load_csv(path: str | Path) -> pd.DataFrame:
     df = df[df["date"].notna()]
     df["datetime"] = _parse_dates(df["date"])
     df = df[df["datetime"].notna()].reset_index(drop=True)
+    df["month_date"] = df["datetime"]              # the date month totals use; see alignment.py
     return df
 
 
@@ -207,8 +208,9 @@ def _strip_double_counting(expenses: pd.DataFrame, cc_ids: list[str]) -> pd.Data
 def _periods(df: pd.DataFrame) -> tuple[list[str], list[str]]:
     if df.empty:
         return [], []
-    months = sorted({d.strftime("%m") for d in df["datetime"]})
-    years = sorted({d.strftime("%Y") for d in df["datetime"]})
+    dates = alignment.month_dates(df)
+    months = sorted({d.strftime("%m") for d in dates})
+    years = sorted({d.strftime("%Y") for d in dates})
     return months, years
 
 
@@ -235,6 +237,8 @@ def load_portfolio(data_dir: str | Path = config.DATA_DIR) -> Portfolio:
     """Load every ``transactions_*.csv`` and build the combined summary."""
     files = sorted(glob.glob(str(Path(data_dir) / config.TRANSACTION_GLOB)))
 
+    keep_in_place = alignment.load_keep_in_place(Path(data_dir) / config.MONTH_ALIGNMENT_FILE.name)
+    aligned: dict[str, pd.DataFrame] = {}          # what the month-alignment record is written from
     accounts: dict[str, Account] = {}
     for f in files:
         try:
@@ -242,7 +246,9 @@ def load_portfolio(data_dir: str | Path = config.DATA_DIR) -> Portfolio:
         except Exception as exc:  # pragma: no cover - defensive
             print(f"Warning: could not load {f}: {exc}")
             continue
-        accounts[_clean_name(f)] = _account_from_frame(_clean_name(f), _drop_superseded_pending(df))
+        df = alignment.align(_drop_superseded_pending(df), keep_in_place)
+        aligned[_clean_name(f)] = df
+        accounts[_clean_name(f)] = _account_from_frame(_clean_name(f), df)
 
     cc_ids = _credit_card_ids(accounts.keys())
 
@@ -259,12 +265,16 @@ def load_portfolio(data_dir: str | Path = config.DATA_DIR) -> Portfolio:
     # Fold in manually-added transactions (rent, cash, etc.) as expenses.
     if config.ADDED_DATA_FILE.exists():
         try:
-            added = _load_csv(config.ADDED_DATA_FILE)
+            added = alignment.align(_load_csv(config.ADDED_DATA_FILE), keep_in_place)
+            aligned["Manual entry"] = added
             added["chargedAmount"] = added["chargedAmount"].abs()
             added["account"] = "Manual entry"
             expenses = pd.concat([expenses, added], ignore_index=True)
         except Exception as exc:  # pragma: no cover - defensive
             print(f"Warning: could not load added_data.csv: {exc}")
+
+    if not config.WEB:                             # the browser version only reads the record
+        alignment.write_record(aligned, Path(data_dir) / config.MONTH_ALIGNMENT_FILE.name)
 
     summary = Account(
         name="Summary",

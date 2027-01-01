@@ -8,7 +8,7 @@ from __future__ import annotations
 import pandas as pd
 from dash import Input, Output, State, callback_context, html, no_update
 
-from . import autofetch, charts, config, invest_charts, investments, loader, networth, networth_charts, quotes
+from . import alignment, autofetch, charts, config, invest_charts, investments, loader, networth, networth_charts, quotes
 from .categorize import canonical, categorize, tx_key
 from .filters import add_internal_transfers_to_ignore, apply_filters, default_year, ignored_transactions_rows
 from .layout import (data_status_strip, fetch_summary_content, flows_total_strip, investment_kpi_cards,
@@ -47,15 +47,21 @@ def _details_return(label, df, emoji, store, is_income=False):
     comments = []
     for _, r in df.iterrows():
         override = store.tx_comments.get(tx_key(r["date"], r["chargedAmount"], r["description"]))
-        comments.append(override if override is not None else (r["memo"] or r["comment"] or ""))
+        if override is not None:
+            comments.append(override)
+        else:
+            # A row counted in another month says so, next to whatever note it has.
+            comments.append(" · ".join(t for t in (r["memo"] or r["comment"] or "", alignment.note(r)) if t))
     df["comment"] = comments
     table = df[["date", "description", "chargedAmount", "category", "comment"]].to_dict("records")
     # Per-row tooltip on the Description cell: which account/card the transaction is from.
     accounts = list(df["account"]) if "account" in df.columns else [""] * len(df)
-    tooltips = [{"description": {"value": f"**From:** {_account_label(a)}", "type": "markdown"}}
-                for a in accounts]
+    notes = [alignment.note(r) for _, r in df.iterrows()]
+    tooltips = [{"description": {"value": f"**From:** {_account_label(a)}" + (f"  \n{n}" if n else ""),
+                                 "type": "markdown"}}
+                for a, n in zip(accounts, notes)]
     total = df["chargedAmount"].sum()
-    months_n = max(df["datetime"].dt.to_period("M").nunique(), 1)
+    months_n = max(alignment.month_dates(df).dt.to_period("M").nunique(), 1)
     avg = total / months_n
     return [
         False, label, True, table, None, None, None,
@@ -302,7 +308,7 @@ def register_callbacks(app, state: AppState) -> None:
 
         # Months in the current selection: divisor for the per-category average.
         # (7 months of 2026 -> ÷7 ; a full year -> ÷12 ; one selected month -> ÷1)
-        months_count = 1 if month != "All" else (int(expenses["datetime"].dt.to_period("M").nunique()) or 1)
+        months_count = 1 if month != "All" else (int(alignment.month_dates(expenses).dt.to_period("M").nunique()) or 1)
 
         metrics = calculate_metrics(expenses, income, month)
         color_map, known = _category_color_map(state, theme)
@@ -408,10 +414,10 @@ def register_callbacks(app, state: AppState) -> None:
             # averages divide by full months only (e.g. 7 complete months, not 8 just
             # because August has a couple of days). Scoped to this section only.
             current = pd.Timestamp.now().to_period("M")
-            had_current = bool((expenses["datetime"].dt.to_period("M") == current).any())
-            expenses = expenses[expenses["datetime"].dt.to_period("M") != current]
-            income = income[income["datetime"].dt.to_period("M") != current]
-            months_count = int(expenses["datetime"].dt.to_period("M").nunique()) or 1
+            had_current = bool((alignment.month_dates(expenses).dt.to_period("M") == current).any())
+            expenses = expenses[alignment.month_dates(expenses).dt.to_period("M") != current]
+            income = income[alignment.month_dates(income).dt.to_period("M") != current]
+            months_count = int(alignment.month_dates(expenses).dt.to_period("M").nunique()) or 1
             note = f"÷ {months_count} full month" + ("s" if months_count != 1 else "")
             if had_current:
                 note += f"   ·   {current.strftime('%b %Y')} excluded (partial)"
