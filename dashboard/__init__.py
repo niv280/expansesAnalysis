@@ -37,4 +37,5 @@ def create_app() -> Dash:
     state = AppState()
     app.layout = build_layout(state.portfolio)
     register_callbacks(app, state)
+    app.finance_state = state          # for the automatic-Fetch thread started by app.py
     return app

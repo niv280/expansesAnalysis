@@ -6,14 +6,25 @@ subtly different. This is the single implementation everything now calls.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 import pandas as pd
 
 from . import config
 from .categorize import Store, categorize, tx_key
 
 
+def default_year(portfolio) -> str:
+    """Year the page opens on: this year, or the latest year with data when this
+    year has none yet (early January, before the first Fetch of the year)."""
+    current = str(datetime.today().year)
+    years = list(getattr(portfolio, "years", []) or [])
+    return current if current in years or not years else max(years)
+
+
 def filter_period(df: pd.DataFrame, year, month) -> pd.DataFrame:
     """Filter by year and/or month using the parsed ``datetime`` column."""
+    year, month = year or "All", month or "All"      # an empty selection means "no filter"
     if df.empty or (year == "All" and month == "All"):
         return df
     mask = pd.Series(True, index=df.index)

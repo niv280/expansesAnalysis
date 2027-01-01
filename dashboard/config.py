@@ -38,6 +38,17 @@ CONFIG_FILE: Path = PROJECT_ROOT / ".config.json"
 CONFIG_VAULT_FILE: Path = Path(os.environ.get(
     "FINANCE_CONFIG_VAULT", str(PROJECT_ROOT / ".config.vault.json")))
 CONFIG_VAULT_TOOL: Path = PROJECT_ROOT / "scripts" / "config-vault.mjs"
+
+# --- Automatic Fetch (desktop only; see dashboard/autofetch.py) -------------------
+# Once a day, at the first opportunity after AUTO_FETCH_HOUR while the computer is on.
+# Turn off with FINANCE_AUTO_FETCH=0.
+AUTO_FETCH: bool = os.environ.get("FINANCE_AUTO_FETCH", "1") == "1" and not WEB
+AUTO_FETCH_HOUR: int = int(os.environ.get("FINANCE_AUTO_FETCH_HOUR", "7"))
+# A login that failed this many times in a row is left out of automatic runs until a
+# manual Fetch of it succeeds: repeated failed logins can get an account locked.
+AUTO_FETCH_MAX_FAILURES: int = 2
+# Outcome of the last Fetch, shown by both the desktop and the browser dashboard.
+FETCH_STATUS_FILE: Path = DATA_DIR / "fetch_status.json"
 # The per-fetch copy of the config (credentials + planned start dates) is written
 # by scraper.run_fetch to a private temp file and deleted afterwards; it is never
 # placed in the project tree.

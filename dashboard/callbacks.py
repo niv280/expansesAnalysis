@@ -8,13 +8,13 @@ from __future__ import annotations
 import pandas as pd
 from dash import Input, Output, State, callback_context, html, no_update
 
-from . import charts, config, invest_charts, investments, loader, networth, networth_charts, quotes
+from . import autofetch, charts, config, invest_charts, investments, loader, networth, networth_charts, quotes
 from .categorize import canonical, categorize, tx_key
-from .filters import add_internal_transfers_to_ignore, apply_filters, ignored_transactions_rows
+from .filters import add_internal_transfers_to_ignore, apply_filters, default_year, ignored_transactions_rows
 from .layout import (data_status_strip, fetch_summary_content, flows_total_strip, investment_kpi_cards,
                      networth_kpi_cards, kpi_cards, panel_style)
 from .metrics import account_status_rows, calculate_metrics, summary_rows
-from .scraper import failed_fetch_summary, run_fetch, summarize_fetch
+from .scraper import failed_fetch_summary
 from .state import AppState
 from .theme import get_theme
 
@@ -186,6 +186,26 @@ def register_callbacks(app, state: AppState) -> None:
         Output("blank_output", "children"),
         Input("color-mode-switch", "value"),
     )
+
+    # --- last Fetch (manual or automatic) -----------------------------------
+    @app.callback(
+        Output("fetch_status_line", "children"),
+        Output("fetch_status_line", "className"),
+        Output("fetch_status_seen", "data"),
+        Input("fetch_status_tick", "n_intervals"),
+        Input("fetch_summary_modal", "is_open"),
+        State("fetch_status_seen", "data"),
+    )
+    def show_fetch_status(_tick, _modal_open, seen):
+        status = autofetch.load_status()
+        text, attention = autofetch.status_line(status)
+        stamp = status.get("last_attempt")
+        triggered = callback_context.triggered[0]["prop_id"] if callback_context.triggered else ""
+        if seen is None or "fetch_summary_modal" in triggered:
+            seen = stamp or ""                  # what this page already shows
+        elif stamp and stamp != seen and not config.WEB:
+            text += " · new data since this page loaded: refresh to see it"
+        return text, "ui-fetch-status" + (" is-attention" if attention else ""), seen
 
     # --- assign / update a category ---------------------------------------
     @app.callback(
@@ -729,8 +749,8 @@ def register_callbacks(app, state: AppState) -> None:
             if config.WEB:
                 raise RuntimeError("Fetch needs the home computer: banks cannot be scraped from a web page. "
                                    "Run Fetch there; this page shows the result after a reload.")
-            summary = summarize_fetch(run_fetch())
-        except Exception as exc:  # config unreadable, node missing, backup failed...
+            summary = autofetch.fetch_once("manual")
+        except Exception as exc:  # browser version, or a Fetch is already running
             summary = failed_fetch_summary(exc)
         state.reload()
         added, pairs = state.detect_transfers()  # auto-ignore newly-scraped internal transfers
@@ -742,7 +762,7 @@ def register_callbacks(app, state: AppState) -> None:
             feedback = f"⚠️ {problems} of {totals['logins']} login(s) failed · {totals['new']} new"
         else:
             feedback = f"✓ Fetch complete · {totals['new']} new"
-        return (str(datetime.today().year), "All", "", feedback,
+        return (default_year(state.portfolio), "All", "", feedback,
                 fetch_summary_content(summary, (added, pairs)), True)
 
     @app.callback(

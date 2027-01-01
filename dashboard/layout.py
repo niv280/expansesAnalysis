@@ -12,6 +12,7 @@ import dash_loading_spinners as dls
 from dash import dash_table, dcc, get_asset_url, html
 
 from . import config
+from .filters import default_year
 from . import theme as theme_mod
 
 _BTN = {
@@ -856,7 +857,7 @@ def build_layout(portfolio) -> dbc.Container:
     controls = dbc.Row([
         html.Div([
             html.P("Year:", style={"marginBottom": "5px", "fontWeight": "bold"}),
-            dcc.Dropdown(id="year", clearable=False, value=str(datetime.today().year), searchable=True),
+            dcc.Dropdown(id="year", clearable=False, value=default_year(portfolio), searchable=True),
         ], className="dbc", style={"flex": "0 0 auto", "width": "170px", "padding": "10px 14px", "textAlign": "center"}),
         html.Div([
             html.P("Month:", style={"marginBottom": "5px", "fontWeight": "bold"}),
@@ -957,6 +958,9 @@ def build_layout(portfolio) -> dbc.Container:
         ], className="ui-header", style={"marginTop": "4px", "marginBottom": "14px", "display": "flex",
                   "alignItems": "center", "justifyContent": "space-between"}),
         controls,
+        html.Div(id="fetch_status_line", className="ui-fetch-status"),
+        dcc.Interval(id="fetch_status_tick", interval=60_000),
+        dcc.Store(id="fetch_status_seen"),
         dbc.Tabs([
             dbc.Tab(dashboard_content, label="📊 Dashboard", tab_id="tab-dashboard"),
             dbc.Tab(_investments_content(), label="📈 Investments", tab_id="tab-investments"),

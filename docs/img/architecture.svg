@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 420" font-family="Segoe UI, system-ui, -apple-system, Arial, sans-serif" role="img" aria-label="Banks are scraped only by the home computer, which writes files to a OneDrive app folder. The browser dashboard gets its code from GitHub Pages and reads and writes the same OneDrive folder after a Microsoft sign-in. The encrypted logins sit in OneDrive outside that folder.">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#14213a"/></marker>
+  </defs>
+  <rect width="1080" height="420" rx="16" fill="#eef1f6"/>
+
+  <g fill="none" stroke="#7d8aa3" stroke-dasharray="5 5">
+    <rect x="220" y="24" width="260" height="276" rx="14"/>
+    <rect x="530" y="24" width="250" height="276" rx="14"/>
+    <rect x="830" y="24" width="230" height="276" rx="14"/>
+  </g>
+  <g font-size="12" font-weight="600" fill="#55627a">
+    <text x="236" y="46">HOME COMPUTER</text>
+    <text x="546" y="46">YOUR PERSONAL ONEDRIVE</text>
+    <text x="846" y="46">ANY BROWSER</text>
+  </g>
+
+  <g fill="#ffffff" stroke="#14213a">
+    <rect x="20" y="62" width="150" height="64" rx="10"/>
+    <rect x="240" y="62" width="220" height="64" rx="10"/>
+    <rect x="240" y="150" width="220" height="64" rx="10"/>
+    <rect x="240" y="238" width="220" height="46" rx="10"/>
+    <rect x="550" y="238" width="210" height="46" rx="10"/>
+    <rect x="850" y="62" width="190" height="152" rx="10"/>
+    <rect x="850" y="340" width="190" height="56" rx="10"/>
+    <rect x="550" y="340" width="210" height="56" rx="10"/>
+  </g>
+  <rect x="550" y="62" width="210" height="152" rx="10" fill="#e2f3e9" stroke="#1f8a4c" stroke-width="2"/>
+
+  <g font-size="13" font-weight="600" fill="#14213a" text-anchor="middle">
+    <text x="95" y="90">Banks and cards</text>
+    <text x="350" y="90">Fetch</text>
+    <text x="350" y="178">Desktop dashboard</text>
+    <text x="350" y="266">Key for the logins</text>
+    <text x="655" y="118">Data folder</text>
+    <text x="655" y="258">Encrypted logins</text>
+    <text x="945" y="128">Browser dashboard</text>
+    <text x="945" y="364">GitHub Pages</text>
+    <text x="655" y="364">Microsoft sign-in</text>
+  </g>
+  <g font-size="12" fill="#55627a" text-anchor="middle">
+    <text x="95" y="108">their websites</text>
+    <text x="350" y="108">drives a real Chrome</text>
+    <text x="350" y="196">127.0.0.1:8050</text>
+    <text x="655" y="138">Apps/&lt;your app&gt;/data</text>
+    <text x="655" y="156">transactions, categories, rules</text>
+    <text x="655" y="274">outside the data folder</text>
+    <text x="945" y="148">the same app, running</text>
+    <text x="945" y="164">inside the tab</text>
+    <text x="945" y="382">code only, no data</text>
+    <text x="655" y="382">your personal account</text>
+  </g>
+
+  <g stroke="#14213a" stroke-width="1.5">
+    <line x1="240" y1="94" x2="174" y2="94" marker-end="url(#arr)"/>
+    <line x1="460" y1="94" x2="546" y2="94" marker-end="url(#arr)"/>
+    <line x1="464" y1="182" x2="546" y2="182" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <line x1="550" y1="261" x2="464" y2="261" marker-end="url(#arr)"/>
+    <line x1="764" y1="138" x2="846" y2="138" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <line x1="945" y1="340" x2="945" y2="218" marker-end="url(#arr)"/>
+    <line x1="760" y1="352" x2="868" y2="218" marker-end="url(#arr)"/>
+  </g>
+  <g font-size="11.5" fill="#14213a" text-anchor="middle">
+    <text x="205" y="84">logs in</text>
+    <text x="503" y="84">new rows</text>
+    <text x="505" y="172">read, edit</text>
+    <text x="507" y="251">opened by</text>
+    <text x="805" y="128">read, edit</text>
+    <text x="985" y="318">page code</text>
+    <text x="760" y="322">pass for that</text>
+    <text x="760" y="336">one folder</text>
+  </g>
+</svg>

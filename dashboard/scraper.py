@@ -217,10 +217,16 @@ def load_login_config() -> dict:
     raise ValueError(f"No login config found ({config.CONFIG_VAULT_FILE.name} or {config.CONFIG_FILE.name}).")
 
 
-def run_fetch(data_dir: Path = config.DATA_DIR) -> FetchResult:
-    """Back up data, plan start dates, run the Node scraper."""
+def run_fetch(data_dir: Path = config.DATA_DIR, skip: set[str] | frozenset[str] = frozenset()) -> FetchResult:
+    """Back up data, plan start dates, run the Node scraper.
+
+    ``skip`` names logins (``companyId_username``) to leave out of this run.
+    """
     started = datetime.now()
     cfg = load_login_config()
+    if skip:
+        cfg = {**cfg, "credentials": [c for c in cfg.get("credentials", [])
+                                      if f"{c.get('companyId')}_{c.get('username')}" not in skip]}
 
     plan = _plan_start_dates(cfg, _fetch_anchors(data_dir))
 

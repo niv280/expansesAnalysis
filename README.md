@@ -6,6 +6,10 @@ lets you **categorise** spending with your own manually-defined categories, and
 **visualises** income, expenses, savings and trends in an interactive
 [Dash](https://dash.plotly.com/) web app.
 
+![The dashboard: KPI tiles and the income vs expenses trend](docs/img/dashboard-dark.png)
+
+<sub>All screenshots show made-up demo data (`tools/make_demo_data.py`).</sub>
+
 ---
 
 ## Two ways to use it
@@ -23,17 +27,12 @@ Start with the desktop dashboard: it is the only part that can scrape, and it wo
 on its own. The browser dashboard is an optional second step that shows the same
 data from anywhere.
 
-```
-            Fetch (desktop only)                      sign-in with Microsoft
- banks ───────────────────────▶  desktop dashboard          browser dashboard
- cards                                  │  ▲                    │  ▲
-                                        ▼  │                    ▼  │
-                              OneDrive/Apps/<your app>/data  (CSV + JSON files)
-```
+![How the parts fit together: the home computer fetches from the banks into a OneDrive folder; the desktop and the browser dashboards both read and edit that folder](docs/img/architecture.svg)
 
 ## Features
 
 - **Scrape** bank + credit-card accounts (Leumi, Beinleumi, Max, Visa Cal, American Express, …) with one **Fetch** button — incremental, so re-fetching only pulls new transactions. Each fetch re-reads the last few days (duplicates are skipped) and replaces stored *pending* rows with the provider's current list, so a charge is never counted next to its own settled version.
+- **Automatic daily Fetch** while the desktop dashboard is running, with a brake that stops retrying a failing login.
 - **Fetch summary** — a pop-up after every Fetch lists, per login, what was found, what was new and what failed (including "blocked by the provider's bot protection").
 - **Manual categorisation** — click any slice to assign a category; rules are stored in `data/categories.json`.
 - KPI cards, income-vs-expense trend, category breakdown, per-account spending, top expenses, and a summary table.
@@ -43,6 +42,31 @@ data from anywhere.
 - **Net Value tab** — charts a hand-kept net-worth workbook.
 - **Browser version** — the same app on GitHub Pages, reading your data from your own OneDrive (see below).
 - Dark / light theme.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Income sources and expense categories as donut charts](docs/img/breakdown-dark.png) | ![Category details pop-up with a category dropdown per transaction](docs/img/category-details.png) |
+| **Where the money goes** — click a slice to open its transactions | **Category details** — set a category or comment per row, for one transaction or for every one with that description |
+| ![The same dashboard in light mode](docs/img/dashboard-light.png) | ![Sign-in screen of the browser version](docs/img/sign-in.png) |
+| **Light mode** — one switch in the header | **Browser version** — what anyone without your Microsoft account sees |
+
+## Try it with demo data
+
+No bank logins needed: this builds the browser version locally and feeds it a
+made-up data folder.
+
+```bash
+python3 tools/make_demo_data.py /tmp/finance-demo
+```
+```bash
+python3 tools/build_web.py
+```
+```bash
+python3 tools/web_dev_server.py /tmp/finance-demo
+```
+Then open <http://127.0.0.1:8770/?dev>. Edits you make are written into that demo folder.
 
 ## Project layout
 
@@ -207,6 +231,23 @@ the automated browser; retrying immediately does not help.
 
 Environment overrides: `DASH_HOST`, `DASH_PORT`, `DASH_DEBUG=1`. The app does not
 reload on code changes: restart it after editing Python files.
+
+### Automatic Fetch
+
+While the desktop dashboard is running it fetches by itself **once a day**, at the
+first opportunity after 07:00 (so if the computer was off or asleep, it runs when
+it is back). A line under the control bar shows the last Fetch, manual or automatic,
+and the browser dashboard shows the same line.
+
+Two rules protect your accounts from lockouts:
+
+- only one automatic attempt per day, whatever the outcome — it never retries in a loop;
+- a login that failed twice in a row is left out of automatic runs until you press
+  **Fetch** yourself and it succeeds.
+
+Settings: `FINANCE_AUTO_FETCH=0` turns it off, `FINANCE_AUTO_FETCH_HOUR=9` moves the
+hour. To have it run every day, start the dashboard at login (for example a Startup
+shortcut on Windows, a systemd user service on Linux, or a LaunchAgent on macOS).
 
 ### 5. Start categorising
 Click a slice of the expense donut, pick a category for a row in the pop-up, and
@@ -404,9 +445,8 @@ Two charts answer "how am I actually doing", and they answer different questions
 - **How the return was earned** — a waterfall splitting total return into capital
   appreciation, dividends net of tax, interest, and fees. It starts at zero
   rather than at the cost basis, so the small components stay legible instead of
-  vanishing against a multi-million base. For a portfolio like the sample one it
-  shows price change contributing +17.44% and income a further +0.97%, for
-  **+18.41% total** — i.e. dividends are worth about a point of return a year.
+  vanishing against the size of the portfolio. As an illustration, it might show
+  price change contributing +15% and income a further +1%, for **+16% total**.
 - **Return on cost by position** — percentage return per holding. The P/L chart
   next to it is in shekels and is therefore dominated by your biggest positions;
   this one shows which *picks* worked, regardless of size.
@@ -461,9 +501,9 @@ Thresholds are `SNAPSHOT_FRESH_DAYS` / `SNAPSHOT_STALE_DAYS` in
    of the portfolio is actually live**, because that blend is only partial.
 
 > ⚠️ Live prices **cannot** substitute for a holdings export. Yahoo has no usable
-> quote for Israeli funds — roughly 63% of a typical portfolio here — so the
-> re-priced share is small (~35% in practice). It refreshes what you already
-> know; it does not discover positions.
+> quote for Israeli funds, which are often the larger part of a portfolio held
+> through an Israeli broker, so the re-priced share can be small. It refreshes
+> what you already know; it does not discover positions.
 
 Symbols are recovered from the journal's foreign-purchase rows, with a small
 alias table in `dashboard/quotes.py` for holdings bought before the window.
@@ -473,10 +513,10 @@ unaffected.
 ### Why the journal cannot replace the holdings file
 
 Reconstructing positions from the movements file alone was measured against the
-holdings file as ground truth, and it does not hold up: **12% of portfolio value
-is unreconstructable**, 7 of 20 positions are missing entirely (they predate the
-export window), and the largest ETFs come out ~30% short — VOO reconstructs at
-147 shares against 209 held. The `מ/מטח`/`ק/מטח` money-market switches also book
+holdings file as ground truth, and it does not hold up: a meaningful share of the
+portfolio value cannot be reconstructed, positions bought before the export window
+are missing entirely, and holdings that were built up over many years come out
+well short of the real quantity. The `מ/מטח`/`ק/מטח` money-market switches also book
 gross legs that produce phantom positions. A silently-wrong number is worse than
 a blank panel, so the tab asks for the holdings file instead of guessing.
 
@@ -493,6 +533,7 @@ Offline checks (synthetic data, no bank login):
 ```bash
 node tools/check_merge.mjs         # the scraper's CSV merge
 python3 tools/check_pending.py     # pending-row handling, fetch planning, Fetch summary
+python3 tools/check_autofetch.py   # automatic Fetch: schedule, pausing, status line
 ```
 
 ## Security
