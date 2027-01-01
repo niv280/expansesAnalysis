@@ -33,8 +33,11 @@ QUOTE_CACHE_FILE: Path = INVEST_DIR / "quotes.json"
 
 CONFIG_FILE: Path = PROJECT_ROOT / ".config.json"
 # Encrypted copy of the same config (may be a link into OneDrive). Used in preference
-# to the plain file; see scripts/config-vault.mjs. Keep it OUTSIDE the data folder's
-# OneDrive app folder, so the browser version's sign-in cannot reach it at all.
+# to the plain file; see scripts/config-vault.mjs. Keep it OUTSIDE the data folder:
+# the browser version only ever lists and reads that folder. (With the app-folder
+# permission its sign-in cannot reach the vault at all; with the whole-OneDrive
+# permission it could, and the vault is then protected by its key alone, which
+# never leaves this computer.)
 CONFIG_VAULT_FILE: Path = Path(os.environ.get(
     "FINANCE_CONFIG_VAULT", str(PROJECT_ROOT / ".config.vault.json")))
 CONFIG_VAULT_TOOL: Path = PROJECT_ROOT / "scripts" / "config-vault.mjs"

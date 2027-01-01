@@ -125,16 +125,11 @@ Microsoft app registration.
 | 2 | `pip install -r requirements.txt` and `npm install` | terminal | Part 1, step 2 |
 | 3 | Copy `.config.example.json` to `.config.json` and add your logins | editor | Part 1, step 3 |
 | 4 | `python3 app.py`, open `http://127.0.0.1:8050`, press **Fetch** | terminal, browser | Part 1, step 4 |
-| 5 | Encrypt the logins into OneDrive and delete the plain file | terminal | Part 2, step 2 |
+| 5 | Move `data` into `OneDrive/FinanceDashboard/data`, link it back, encrypt the logins into OneDrive and delete the plain file | terminal | Part 2 |
 | 6 | Register a Microsoft app (personal accounts, single-page application, redirect `https://<you>.github.io/<your-fork>/`) | entra.microsoft.com | Part 3, step 2 |
-| 7 | Put the client id in `web/settings.js`, commit and push | editor, terminal | Part 3, step 3 |
+| 7 | Put the client id and your data folder path in `web/settings.js`, commit and push | editor, terminal | Part 3, step 3 |
 | 8 | Repository **Settings → Pages → Source: GitHub Actions**, then re-run the publish run | GitHub | Part 3, step 4 |
-| 9 | Open `https://<you>.github.io/<your-fork>/` and sign in once | browser | Part 3, step 5 |
-| 10 | Move `data` into `OneDrive/Apps/Finance Dashboard/data` and link it back | terminal | Part 3, step 6 |
-| 11 | Reload the page: the dashboard loads from your OneDrive | browser | — |
-
-If you follow this path you can skip Part 2, step 1: the data folder goes straight
-into the app folder in step 10 instead of being moved twice.
+| 9 | Open `https://<you>.github.io/<your-fork>/` and sign in: the dashboard loads from your OneDrive | browser | Part 3, step 5 |
 
 The whole thing as commands, after the fork exists (replace the `<...>` parts; under
 WSL `<OneDrive>` is `/mnt/c/Users/<you>/OneDrive`):
@@ -145,20 +140,21 @@ pip install -r requirements.txt && npm install
 cp .config.example.json .config.json          # then edit it: add your logins
 python3 app.py                                # open http://127.0.0.1:8050, press Fetch, then stop it (Ctrl+C)
 
-# logins: encrypted, in OneDrive, outside the folder the browser app can read
-node scripts/config-vault.mjs init            # save ~/.config/finance-dashboard/vault.key in your password manager
+# data: into OneDrive, linked back
 mkdir -p "<OneDrive>/FinanceDashboard"
+mv data "<OneDrive>/FinanceDashboard/data"
+ln -s "<OneDrive>/FinanceDashboard/data" data
+
+# logins: encrypted, in OneDrive, next to (not inside) the data folder
+node scripts/config-vault.mjs init            # save ~/.config/finance-dashboard/vault.key in your password manager
 node scripts/config-vault.mjs encrypt .config.json "<OneDrive>/FinanceDashboard/.config.vault.json"
 ln -s "<OneDrive>/FinanceDashboard/.config.vault.json" .config.vault.json
 node scripts/config-vault.mjs keys .config.vault.json && rm .config.json
 
-# browser version: after registering the app, set clientId in web/settings.js
+# browser version: after registering the app, set clientId and dataFolder
+# ("FinanceDashboard/data") in web/settings.js
 git commit -am "Use my app registration" && git push
-# ...enable Pages (Source: GitHub Actions), re-run the publish run, sign in once on the page...
-
-# data: into the app folder that the first sign-in created
-mv data "<OneDrive>/Apps/Finance Dashboard/data"
-ln -s "<OneDrive>/Apps/Finance Dashboard/data" data
+# ...enable Pages (Source: GitHub Actions), re-run the publish run, sign in on the page...
 python3 app.py
 ```
 
@@ -167,7 +163,7 @@ What ends up where:
 | Thing | Location | In git? |
 |---|---|---|
 | Code, including `web/settings.js` with your client id | Your GitHub repository | Yes |
-| Transactions, categories, rules | `OneDrive/Apps/Finance Dashboard/data` (linked as `data`) | No |
+| Transactions, categories, rules | `OneDrive/FinanceDashboard/data` (linked as `data`) | No |
 | Encrypted logins | `OneDrive/FinanceDashboard/.config.vault.json` (linked as `.config.vault.json`) | No |
 | Key for the logins | `~/.config/finance-dashboard/vault.key` on your computer | No |
 
@@ -272,14 +268,14 @@ dashboard reads. Use a **personal** OneDrive, not a work or school one.
 With the dashboard stopped (`<OneDrive>` is your synced OneDrive folder, e.g.
 `/mnt/c/Users/<you>/OneDrive` under WSL):
 ```bash
-mv data "<OneDrive>/FinanceDashboard-data"
+mkdir -p "<OneDrive>/FinanceDashboard" && mv data "<OneDrive>/FinanceDashboard/data"
 ```
 ```bash
-ln -s "<OneDrive>/FinanceDashboard-data" data
+ln -s "<OneDrive>/FinanceDashboard/data" data
 ```
 In Windows Explorer, right-click that folder → **Always keep on this device**, so the
-files are never cloud-only placeholders. If you plan to do Part 3, you will move this
-folder once more, into the folder the browser app is allowed to read.
+files are never cloud-only placeholders. Any folder in your OneDrive will do; the
+browser dashboard (Part 3) is told where it is in `web/settings.js`.
 
 ### 2. Encrypt the logins
 ```bash
@@ -319,7 +315,8 @@ Part 3, so that app cannot reach it at all.
 The page on GitHub Pages contains only code. After you sign in with your personal
 Microsoft account it downloads your data folder from OneDrive into the browser tab,
 runs the same Python app there, and saves your edits back to OneDrive. Nothing is
-sent to GitHub. It can only touch one OneDrive folder of its own, `Apps/<app name>/`.
+sent to GitHub. The page only lists, reads and writes the data folder named in
+`web/settings.js`; the permission it asks for is explained in step 3.
 
 ### 1. Fork the repository
 The site is published from your own repository, at
@@ -328,7 +325,7 @@ The site is published from your own repository, at
 ### 2. Register the app with Microsoft (free)
 At <https://entra.microsoft.com> → **App registrations** → **New registration**:
 
-- **Name:** `Finance Dashboard` — this becomes the OneDrive folder name.
+- **Name:** `Finance Dashboard` (shown on the Microsoft approval screen).
 - **Supported account types:** *Personal Microsoft accounts only*.
 - **Redirect URI:** platform **Single-page application**, value
   `https://<you>.github.io/<your-fork>/` (with the trailing slash).
@@ -337,12 +334,32 @@ At <https://entra.microsoft.com> → **App registrations** → **New registratio
 Copy the **Application (client) ID**. If Microsoft asks you to create a free Azure
 account first, registering an app does not incur charges.
 
-### 3. Put your client id in the code
-In `web/settings.js` replace the value of `clientId` with yours (it is an identifier,
-not a secret), then commit and push:
+### 3. Put your client id and data folder in the code
+In `web/settings.js`:
+
+- replace the value of `clientId` with yours (it is an identifier, not a secret);
+- set `dataFolder` to where your data folder is in OneDrive, as a path from the top
+  of the OneDrive, for example `FinanceDashboard/data`.
+
+Then commit and push:
 ```bash
 git commit -am "Use my app registration" && git push
 ```
+
+`scopes` in the same file decides how much of your OneDrive the sign-in may reach:
+
+| `scopes` value | The sign-in can reach | `dataFolder` is |
+|---|---|---|
+| `Files.ReadWrite` (as shipped) | Your whole OneDrive | A path from the top of the OneDrive; the data can stay wherever you keep it |
+| `Files.ReadWrite.AppFolder` | Only `Apps/Finance Dashboard/`, a folder OneDrive creates at the first sign-in | A path inside that folder, e.g. `data`; the data folder has to be moved there |
+
+The first is simpler; the second is the narrower permission. With either, the page's
+code only ever touches the data folder: every OneDrive request is checked to be an
+address inside it before the sign-in token is attached, paths containing `..` and the
+like are refused, and shortcuts to folders elsewhere are not followed
+(`web/storage.js`, checked by `tools/check_storage.mjs`). Microsoft offers no
+permission for "one folder of my choice", so with `Files.ReadWrite` this limit is
+kept by the code, not by Microsoft.
 
 ### 4. Turn on GitHub Pages
 In **your repository** (not your account settings): **Settings → Pages → Build and
@@ -350,22 +367,15 @@ deployment → Source: GitHub Actions**. Leave "Custom domain" empty. Then open 
 **Actions** tab and re-run the "Publish browser dashboard" run if it failed before
 Pages was enabled. Every later push that touches the dashboard republishes the site.
 
-### 5. Sign in once
+### 5. Sign in
 Open `https://<you>.github.io/<your-fork>/`, click **Sign in with Microsoft** and
-approve the request. The page will say the data folder was not found — expected: the
-sign-in has just created `Apps/Finance Dashboard/` in your OneDrive.
+approve the request. The dashboard takes about 15–20 seconds to start. If the page
+says the data folder was not found, check `dataFolder` in `web/settings.js` and that
+OneDrive has finished uploading the folder.
 
-### 6. Move the data into the app folder
-With the desktop dashboard stopped, after OneDrive has synced the new folder:
-```bash
-mv "<OneDrive>/FinanceDashboard-data" "<OneDrive>/Apps/Finance Dashboard/data"
-```
-```bash
-ln -sfn "<OneDrive>/Apps/Finance Dashboard/data" data
-```
-Mark `Apps/Finance Dashboard` as **Always keep on this device**, start the desktop
-dashboard again, wait for OneDrive to finish uploading, and reload the page. It takes
-about 15–20 seconds to start.
+If you chose `Files.ReadWrite.AppFolder`, the first sign-in creates
+`Apps/Finance Dashboard/` in your OneDrive. Stop the desktop dashboard, move the data
+folder into it, point the project's `data` link at the new place, and reload the page.
 
 ### Using both
 - After a Fetch on the desktop, reload the browser page: it reads the data once at start-up.
@@ -386,7 +396,7 @@ data, is in [`web/README.md`](web/README.md).
 | A login is "blocked by the provider's bot protection" | Do not retry in a loop; try later, and check for a newer `israeli-bank-scrapers` release |
 | Visa Cal login fails after changing npm packages | Run `npm install` (plain) or `node scripts/apply-cal-login-fix.cjs` |
 | "Could not open the encrypted login config" | The key file is missing or does not match; restore `~/.config/finance-dashboard/vault.key` |
-| Browser page: "OneDrive folder … was not found" | Finish Part 3 step 6 and wait for OneDrive to upload |
+| Browser page: "OneDrive folder … was not found" | Check `dataFolder` in `web/settings.js` (Part 3 step 3) and wait for OneDrive to upload |
 | Browser page: "These files changed elsewhere" | Reload the page; your last edit was not saved |
 | Microsoft sign-in error about the redirect URI | The URI in the app registration must equal the page address exactly, including the trailing slash, and be of type *Single-page application* |
 | Publish run fails at "deploy" | Pages source is not set to **GitHub Actions** in the repository settings |
@@ -604,6 +614,7 @@ node tools/check_merge.mjs         # the scraper's CSV merge
 python3 tools/check_pending.py     # pending-row handling, fetch planning, Fetch summary
 python3 tools/check_autofetch.py   # automatic Fetch: schedule, pausing, status line
 python3 tools/check_alignment.py   # month alignment
+node tools/check_storage.mjs       # browser version: OneDrive requests stay inside the data folder
 ```
 
 ## Security
@@ -621,10 +632,13 @@ python3 tools/check_alignment.py   # month alignment
   Passwords, ids and provider error pages are removed from the log.
 - **Browser version.** The published site is code only. Sign-in uses the OAuth
   authorization-code flow with PKCE directly against Microsoft, with no client secret
-  and no third-party sign-in library. The permission requested is
-  `Files.ReadWrite.AppFolder`, which limits the page to its own OneDrive folder; it
-  cannot see the rest of your OneDrive. Tokens are kept in the tab's session storage
-  and are gone when the tab closes. Anyone else opening the page gets a sign-in
+  and no third-party sign-in library. The permission requested is set in
+  `web/settings.js`. As shipped it is `Files.ReadWrite`: the sign-in could reach your
+  whole OneDrive, although the page's code only touches the data folder. With
+  `Files.ReadWrite.AppFolder` the sign-in is limited to the page's own OneDrive folder
+  and cannot see anything else (Part 3 step 3). The encrypted logins stay unreadable
+  either way: their key is only on your computer. Tokens are kept in the tab's session
+  storage and are gone when the tab closes. Anyone else opening the page gets a sign-in
   screen and nothing more.
 - The page loads Python (Pyodide) and its packages from public CDNs at pinned
   versions. That is the trust boundary of the browser version: use the desktop

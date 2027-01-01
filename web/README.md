@@ -12,17 +12,19 @@ home computer, which writes into the same OneDrive folder.
 ## One-time setup
 
 1. **Register the app** at <https://entra.microsoft.com> → App registrations → New registration
-   - Name: `Finance Dashboard` (this becomes the OneDrive folder name `Apps/Finance Dashboard`)
+   - Name: `Finance Dashboard`
    - Supported account types: *Personal Microsoft accounts only*
    - Redirect URI: platform **Single-page application**, value `https://<user>.github.io/<repo>/`
-   - No client secret, no extra API permissions: the page asks for `Files.ReadWrite.AppFolder`
-     at sign-in, which limits it to its own folder.
-2. Put the *Application (client) ID* in `web/settings.js` (`clientId`). It is not a secret.
+   - No client secret, no extra API permissions: the page asks for the permission named in
+     `web/settings.js` at sign-in.
+2. In `web/settings.js` put the *Application (client) ID* (`clientId`, not a secret) and the
+   OneDrive path of the data folder (`dataFolder`). `scopes` there is either `Files.ReadWrite`
+   (whole OneDrive, `dataFolder` is a path from its top) or `Files.ReadWrite.AppFolder`
+   (only `Apps/Finance Dashboard/`, `dataFolder` is a path inside it).
 3. In the repository settings enable **Pages → Source: GitHub Actions**. Every push to
    `main` that touches the dashboard rebuilds the site (`.github/workflows/pages.yml`).
-4. Open the page and sign in once. OneDrive creates `Apps/Finance Dashboard/`.
-5. Move the dashboard's `data` folder into that folder and point the desktop
-   project's `data` link at it, so desktop and browser share one copy.
+4. Point the desktop project's `data` link at the same OneDrive folder, so desktop and
+   browser share one copy, then open the page and sign in.
 
 ## How it is put together
 

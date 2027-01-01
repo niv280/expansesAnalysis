@@ -3,7 +3,8 @@
 //   read(entry)                 -> Uint8Array
 //   write(path, bytes, etag)    -> new etag   (throws ConflictError if the file changed elsewhere)
 //   remove(path, etag)
-// GraphSource talks to the signed-in user's OneDrive app folder; DevSource talks to
+// GraphSource talks to the signed-in user's OneDrive (the whole drive or only the
+// app folder, depending on the permission in settings.js); DevSource talks to
 // tools/web_dev_server.py and exists only for testing on localhost.
 
 export class ConflictError extends Error {}
@@ -12,6 +13,17 @@ export class ConflictError extends Error {}
 export const SKIP = /(^|\/)(_backups-[^/]*|[^/]*\.backup|[^/]*\.backup\.json|[^/]*\.tmp|\.config[^/]*)(\/|$)/;
 
 const encodePath = p => p.split('/').map(encodeURIComponent).join('/');
+
+// A path is only ever a plain chain of names: no "..", no ".", no empty part, no
+// backslash, no colon (OneDrive's own path syntax) and no control characters.
+// Everything the page sends to OneDrive goes through this, so a path can never
+// lead out of the data folder.
+export function safePath(path, what = 'path') {
+  const parts = String(path ?? '').split('/');
+  const bad = p => p === '' || p === '.' || p === '..' || /[\\:\u0000-\u001f]/.test(p) || p !== p.trim();
+  if (parts.some(bad)) throw new Error(`Refusing an unsafe OneDrive ${what}: "${path}".`);
+  return parts.join('/');
+}
 
 // ---------------------------------------------------------------- sign-in ---
 // OAuth 2.0 authorization-code flow with PKCE, written out by hand so the page
@@ -27,7 +39,12 @@ export class MicrosoftAuth {
     this.redirectUri = location.origin + location.pathname.replace(/index\.html$/, '');
   }
 
-  get signedIn() { return !!sessionStorage.getItem(TOKENS); }
+  // A sign-in made under another permission (settings.js was changed) does not count.
+  get signedIn() {
+    const t = JSON.parse(sessionStorage.getItem(TOKENS) || 'null');
+    if (t && t.scope !== this.settings.scopes.join(' ')) { this.signOut(); return false; }
+    return !!t;
+  }
 
   async startSignIn() {
     const verifier = randomString(64), state = randomString(16);
@@ -61,7 +78,8 @@ export class MicrosoftAuth {
     const data = await res.json();
     if (!res.ok) { this.signOut(); throw new Error(`Microsoft sign-in failed: ${data.error_description || data.error || res.status}`); }
     sessionStorage.setItem(TOKENS, JSON.stringify({
-      access: data.access_token, refresh: data.refresh_token, expires: Date.now() + (data.expires_in - 120) * 1000 }));
+      access: data.access_token, refresh: data.refresh_token, expires: Date.now() + (data.expires_in - 120) * 1000,
+      scope: this.settings.scopes.join(' ') }));
   }
 
   async accessToken() {
@@ -82,11 +100,32 @@ export class MicrosoftAuth {
 export class GraphSource {
   constructor(auth, folder) {
     this.auth = auth;
-    this.folder = folder.replace(/^\/+|\/+$/g, '');
-    this.root = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
+    // The one folder this page works in. It is required: without it the page
+    // would be working in the top of the OneDrive.
+    if (!String(folder ?? '').trim()) throw new Error('web/settings.js has no dataFolder.');
+    this.folder = safePath(String(folder).replace(/^\/+|\/+$/g, ''), 'data folder');
+    // With the app-folder permission every path starts at Apps/<app name>/;
+    // otherwise at the top of the OneDrive.
+    this.appFolder = (auth.settings.scopes || []).includes('Files.ReadWrite.AppFolder');
+    this.root = 'https://graph.microsoft.com/v1.0/me/drive/' + (this.appFolder ? 'special/approot' : 'root');
+    this.base = `${this.root}:/${encodePath(this.folder)}`;      // every request starts with this
   }
 
-  async #call(url, init = {}) {
+  // The sign-in token is sent to Microsoft's file service only, and only for an
+  // address inside the data folder. (The one exception is the first request with
+  // the app-folder permission, which makes OneDrive create that folder.)
+  #allowed(url, method) {
+    if (url === this.root) return this.appFolder && method === 'GET';
+    return url.startsWith(this.base + '/') || url.startsWith(this.base + ':/');
+  }
+
+  async #call(url, init = {}, { listingPage = false } = {}) {
+    const method = init.method || 'GET';
+    // A further page of a folder listing comes as a ready-made address from
+    // Microsoft; it is only ever read, and only from Microsoft's file service.
+    const ok = listingPage ? (method === 'GET' && url.startsWith('https://graph.microsoft.com/v1.0/'))
+                           : this.#allowed(url, method);
+    if (!ok) throw new Error('Refusing a OneDrive request outside the data folder.');
     const headers = { ...(init.headers || {}), Authorization: `Bearer ${await this.auth.accessToken()}` };
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(url, { ...init, headers });
@@ -98,18 +137,19 @@ export class GraphSource {
     }
   }
 
-  #item(path) { return `${this.root}:/${encodePath(`${this.folder}/${path}`)}`; }
+  #item(path) { return `${this.base}/${encodePath(safePath(path))}`; }
 
   async list() {
-    await this.#call(this.root);                      // first use creates the app folder
+    if (this.appFolder) await this.#call(this.root);  // first use creates the app folder
     const out = [], todo = [''];
     while (todo.length) {
       const dir = todo.pop();
-      let url = `${this.root}:/${encodePath(this.folder + (dir ? `/${dir}` : ''))}:/children?$top=200`;
+      let url = `${this.base}${dir ? `/${encodePath(safePath(dir))}` : ''}:/children?$top=200`;
+      let next = false;
       while (url) {
-        const res = await this.#call(url);
+        const res = await this.#call(url, {}, { listingPage: next });
         if (res.status === 404) {
-          if (!dir) throw new Error(`OneDrive folder "Apps/<this app>/${this.folder}" was not found. Put the dashboard data there first.`);
+          if (!dir) throw new Error(`OneDrive folder "${this.appFolder ? 'Apps/<this app>/' : ''}${this.folder}" was not found. Put the dashboard data there first.`);
           break;
         }
         if (!res.ok) throw new Error(`OneDrive listing failed (${res.status}).`);
@@ -117,10 +157,13 @@ export class GraphSource {
         for (const it of page.value) {
           const path = dir ? `${dir}/${it.name}` : it.name;
           if (SKIP.test(path)) continue;
+          if (it.remoteItem) continue;                 // a shortcut to a folder somewhere else: never followed
+          try { safePath(path); } catch { continue; }  // a name this page would not write either
           if (it.folder) todo.push(path);
           else out.push({ path, size: it.size, etag: it.eTag, url: it['@microsoft.graph.downloadUrl'] });
         }
         url = page['@odata.nextLink'];
+        next = true;
       }
     }
     return out;

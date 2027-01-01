@@ -5,8 +5,11 @@ window.FINANCE_SETTINGS = {
   clientId: "e417de8d-80d1-4296-88f4-2921e70c4dea",
   // Only personal Microsoft accounts may sign in.
   authority: "https://login.microsoftonline.com/consumers",
-  // The page may touch one OneDrive folder only: Apps/<app registration name>/.
-  scopes: ["Files.ReadWrite.AppFolder", "offline_access"],
-  // Folder with the dashboard's files, inside that app folder.
-  dataFolder: "data",
+  // What the page may touch in OneDrive:
+  //   "Files.ReadWrite"            the whole OneDrive; dataFolder is a path from its top
+  //   "Files.ReadWrite.AppFolder"  one folder only, Apps/<app registration name>/;
+  //                                dataFolder is a path inside that folder
+  scopes: ["Files.ReadWrite", "offline_access"],
+  // Folder with the dashboard's files.
+  dataFolder: "niv/Finance/FinanceDashboard/data",
 };
