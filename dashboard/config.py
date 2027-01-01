@@ -83,6 +83,10 @@ INTERNAL_TRANSFER_PATTERN = "העברה מהחשבון|עפ.י הרשאה כאל
 # must not be counted again. (Amex Israel is run by Isracard; no other Isracard
 # card is scraped here, so an Isracard debit is the Amex settlement too.)
 CARD_ISSUER_SETTLEMENT_PATTERN = "אמריקן אקספרס|אמריקן אקספר|אמקס|ישראכרט|american express|amex|isracard"
+# The bank moving the whole balance between two parts of the same account (for
+# example when it re-registers the account). Money neither came in nor went out,
+# so the line is left out of both income and expenses in the combined view.
+BALANCE_MOVE_PATTERN = "ניוד יתרות"
 
 # A card/account name is treated as a *bank* account (as opposed to a credit
 # card) when it contains none of these provider keywords.

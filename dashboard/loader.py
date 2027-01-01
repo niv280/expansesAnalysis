@@ -200,6 +200,7 @@ def _strip_double_counting(expenses: pd.DataFrame, cc_ids: list[str]) -> pd.Data
         exp = exp[~exp["description"].str.contains(pattern, regex=True, na=False)]
     exp = exp[~exp["description"].str.contains(config.INTERNAL_TRANSFER_PATTERN, regex=True, na=False)]
     exp = exp[~exp["description"].str.contains(config.CARD_ISSUER_SETTLEMENT_PATTERN, case=False, regex=True, na=False)]
+    exp = exp[~exp["description"].str.contains(config.BALANCE_MOVE_PATTERN, regex=True, na=False)]
     return exp
 
 
@@ -253,6 +254,7 @@ def load_portfolio(data_dir: str | Path = config.DATA_DIR) -> Portfolio:
     income = pd.concat([a.income for a in accounts.values()], ignore_index=True)
 
     expenses = _strip_double_counting(expenses, cc_ids)
+    income = income[~income["description"].str.contains(config.BALANCE_MOVE_PATTERN, regex=True, na=False)]
 
     # Fold in manually-added transactions (rent, cash, etc.) as expenses.
     if config.ADDED_DATA_FILE.exists():

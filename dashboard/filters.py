@@ -15,11 +15,26 @@ from .categorize import Store, categorize, tx_key
 
 
 def default_year(portfolio) -> str:
-    """Year the page opens on: this year, or the latest year with data when this
-    year has none yet (early January, before the first Fetch of the year)."""
+    """Year the page opens on: this year once it has real activity, otherwise the
+    latest earlier year with data.
+
+    Early in January the new year is empty, or holds only a pending charge the
+    provider has dated a few days ahead; opening on it would show a blank page.
+    """
     current = str(datetime.today().year)
-    years = list(getattr(portfolio, "years", []) or [])
-    return current if current in years or not years else max(years)
+    years = sorted(getattr(portfolio, "years", []) or [])
+    if not years:
+        return current
+    if current in years:
+        now = pd.Timestamp.now()
+        for frame in (portfolio.summary.expenses, portfolio.summary.income):
+            if frame.empty:
+                continue
+            settled = frame["status"].astype(str).str.lower() != "pending" if "status" in frame.columns else True
+            if ((frame["datetime"].dt.year == int(current)) & (frame["datetime"] <= now) & settled).any():
+                return current
+    earlier = [y for y in years if y < current]
+    return max(earlier) if earlier else max(years)
 
 
 def filter_period(df: pd.DataFrame, year, month) -> pd.DataFrame:
